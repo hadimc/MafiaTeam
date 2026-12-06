@@ -36,6 +36,7 @@ export async function getFinishedEventRecap(slug: string) {
         include: {
           players: { include: { user: true }, orderBy: { seatNumber: "asc" as const } },
           actions: { where: { reversed: false }, orderBy: { createdAt: "asc" as const } },
+          votes: true,
         },
       },
     },

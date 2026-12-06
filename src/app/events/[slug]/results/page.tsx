@@ -2,6 +2,7 @@ import { requireUser } from "@/lib/auth";
 import { getFinishedEventRecap } from "@/lib/queries";
 import { notFound } from "next/navigation";
 import { EventResults } from "@/components/screens/EventResults";
+import { zodiacRulesFromSnapshot } from "@/lib/zodiac";
 
 export const dynamic = "force-dynamic";
 
@@ -48,9 +49,18 @@ export default async function EventResultsPage({ params }: { params: Promise<{ s
             dayNumber: action.dayNumber,
             phase: action.phase,
             targetPlayerId: action.targetPlayerId,
+            actorPlayerId: action.actorPlayerId,
+            metadata: action.metadata,
             messageEn: action.messageEn,
             message: action.message,
           })),
+          votes: game.votes.map((vote) => ({
+            dayNumber: vote.dayNumber,
+            voteType: vote.voteType,
+            targetPlayerId: vote.targetPlayerId,
+            count: vote.count,
+          })),
+          zodiacRules: zodiacRulesFromSnapshot(game.scenarioSnapshot),
         }),
       )}
     />
