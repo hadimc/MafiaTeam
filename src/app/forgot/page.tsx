@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { useLang } from "@/lib/lang";
-import { BrandMark, Button, Panel, fieldClass } from "@/components/ui";
+import { BrandMark, Button, Field, Note, fieldClass } from "@/components/ui";
+import { AuthLangSwitch } from "@/components/AuthLangSwitch";
 import { requestPasswordResetAction } from "@/server/actions/auth";
 
 export default function ForgotPasswordPage() {
@@ -11,44 +12,45 @@ export default function ForgotPasswordPage() {
   const [state, action, pending] = useActionState(requestPasswordResetAction, null);
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-8 py-6">
-      <div className="text-center">
-        <BrandMark className="mx-auto mb-5 h-16 w-16" />
-        <h1 className="display mt-2 text-4xl font-semibold text-ink">{t("forgotPasswordTitle")}</h1>
-        <p className="mt-2 text-sm text-muted">{t("forgotPasswordHint")}</p>
-      </div>
+    <div className="flex flex-1 flex-col gap-6 py-4">
+      <AuthLangSwitch />
+      <div className="flex flex-1 flex-col justify-center gap-8">
+        <div className="text-center">
+          <BrandMark className="mx-auto mb-5 h-16 w-16" />
+          <h1 className="text-3xl font-bold text-ink">{t("forgotPasswordTitle")}</h1>
+          <p className="mt-2 text-[15px] leading-7 text-muted">{t("forgotPasswordHint")}</p>
+        </div>
 
-      {state?.sent ? (
-        <Panel className="space-y-3 text-center">
-          <p className="text-sm text-ink">{t("forgotPasswordSent")}</p>
-          <p className="text-sm text-muted">{t("forgotPasswordExpiry")}</p>
-          <Button href="/login" variant="ghost" className="mt-2">
-            {t("backToLogin")}
-          </Button>
-        </Panel>
-      ) : (
-        <form action={action}>
-          <Panel className="space-y-3">
-            <label className="block text-xs uppercase tracking-[0.16em] text-muted">
-              {t("emailOrUsername")}
-            </label>
-            <input name="username" autoComplete="username" className={fieldClass} />
+        {state?.sent ? (
+          <div className="space-y-4">
+            <Note tone="ok" title={t("forgotPasswordSent")}>
+              {t("forgotPasswordExpiry")}
+            </Note>
+            <Button href="/login" variant="secondary" size="lg">
+              {t("backToLogin")}
+            </Button>
+          </div>
+        ) : (
+          <form action={action} className="space-y-4">
+            <Field label={t("emailOrUsername")}>
+              <input id="username" name="username" dir="ltr" autoComplete="username" className={fieldClass} />
+            </Field>
             {state?.error === "rate" ? (
-              <p className="text-sm text-mafia">{t("resetTooSoon")}</p>
+              <Note tone="danger">{t("resetTooSoon")}</Note>
             ) : state?.error ? (
-              <p className="text-sm text-mafia">{t("checkFields")}</p>
+              <Note tone="danger">{t("checkFields")}</Note>
             ) : null}
-            <Button type="submit" disabled={pending} className="mt-2">
+            <Button type="submit" size="lg" disabled={pending}>
               {t("sendResetEmail")}
             </Button>
-            <p className="pt-1 text-center text-sm">
-              <Link href="/login" className="text-gold">
+            <p className="text-center text-[15px]">
+              <Link href="/login" className="font-semibold text-accent">
                 {t("backToLogin")}
               </Link>
             </p>
-          </Panel>
-        </form>
-      )}
+          </form>
+        )}
+      </div>
     </div>
   );
 }

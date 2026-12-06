@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLang, enName } from "@/lib/lang";
-import { logoutAction } from "@/server/actions/auth";
-import { BrandMark } from "@/components/ui";
+import { useLang } from "@/lib/lang";
+import { Icon, type IconName } from "@/components/ui";
 import type { SessionUser } from "@/lib/auth";
+
+type Tab = { href: string; icon: IconName; label: string; match: (path: string) => boolean };
 
 export function AppShell({
   children,
@@ -16,65 +17,55 @@ export function AppShell({
 }) {
   const { t } = useLang();
   const path = usePathname();
-  const inAdmin = path.startsWith("/admin");
-  const inGame = path.startsWith("/games/");
+  const fullScreen = path.startsWith("/games/");
+  const showTabs = Boolean(user) && !fullScreen;
+
+  const tabs: Tab[] = [
+    {
+      href: "/dashboard",
+      icon: "home",
+      label: t("home"),
+      match: (p) => p === "/dashboard" || p.startsWith("/events/") || p === "/past",
+    },
+    { href: "/rankings", icon: "trophy", label: t("rankings"), match: (p) => p === "/rankings" },
+    { href: "/profile", icon: "user", label: t("me"), match: (p) => p === "/profile" || p === "/rules" },
+    ...(user?.isAdmin
+      ? [{ href: "/admin", icon: "shield" as const, label: t("admin"), match: (p: string) => p.startsWith("/admin") }]
+      : []),
+  ];
 
   return (
     <div className="min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-        <header
-          className={`sticky top-0 z-20 space-y-3 px-5 py-4 backdrop-blur-md ${
-            inGame ? "hidden" : inAdmin ? "bg-[#120e0c]/92 shadow-[inset_0_-1px_0_rgba(232,197,71,0.22)]" : "bg-bg/88"
-          }`}
-        >
-          <div className="flex items-center justify-between">
-            <Link href={inAdmin ? "/admin" : "/dashboard"} className="flex items-center gap-2.5">
-              <BrandMark />
-              <span className="display text-[15px] font-semibold text-ink">MafiaTeam</span>
-            </Link>
-            {user ? (
-              <div className="flex items-center gap-3">
-                <Link
-                  href="/profile"
-                  className={`text-xs ${path === "/profile" ? "text-gold" : "text-muted"}`}
-                >
-                  {enName(user)}
-                </Link>
-                <form action={logoutAction}>
-                  <button type="submit" className="text-xs text-muted">
-                    {t("logout")}
-                  </button>
-                </form>
-              </div>
-            ) : (
-              <span className="text-xs text-muted">Sign in</span>
-            )}
-          </div>
-          {user?.isAdmin ? (
-            <nav aria-label="Member or Admin" className="flex">
-              <Link
-                href="/dashboard"
-                aria-current={!inAdmin ? "page" : undefined}
-                className={`display flex-1 border-b-2 pb-2.5 text-center text-[15px] font-semibold tracking-[0.16em] ${
-                  !inAdmin ? "border-gold text-gold" : "border-transparent text-muted/55"
-                }`}
-              >
-                {t("member")}
-              </Link>
-              <Link
-                href="/admin"
-                aria-current={inAdmin ? "page" : undefined}
-                className={`display flex-1 border-b-2 pb-2.5 text-center text-[15px] font-semibold tracking-[0.16em] ${
-                  inAdmin ? "border-gold text-gold" : "border-transparent text-muted/55"
-                }`}
-              >
-                {t("admin")}
-              </Link>
-            </nav>
-          ) : null}
-        </header>
-        <main className={`flex flex-1 flex-col px-5 pb-8 ${inGame ? "pt-0" : ""}`}>{children}</main>
+        <main className={`flex flex-1 flex-col ${fullScreen ? "" : "px-4 pt-3"} ${showTabs ? "pb-28" : fullScreen ? "" : "pb-8"}`}>
+          {children}
+        </main>
       </div>
+      {showTabs ? (
+        <nav
+          aria-label={t("mainMenu")}
+          className="safe-bottom fixed inset-x-0 bottom-0 z-40 border-t border-line bg-bg/95 backdrop-blur-md"
+        >
+          <div className="mx-auto flex max-w-md px-2 pt-1.5">
+            {tabs.map((tab) => {
+              const active = tab.match(path);
+              return (
+                <Link
+                  key={tab.href}
+                  href={tab.href}
+                  aria-current={active ? "page" : undefined}
+                  className={`flex min-h-14 flex-1 flex-col items-center justify-center gap-0.5 rounded-2xl text-xs font-semibold ${
+                    active ? "text-accent" : "text-muted"
+                  }`}
+                >
+                  <Icon name={tab.icon} className="h-6 w-6" />
+                  {tab.label}
+                </Link>
+              );
+            })}
+          </div>
+        </nav>
+      ) : null}
     </div>
   );
 }

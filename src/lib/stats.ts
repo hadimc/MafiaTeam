@@ -15,6 +15,7 @@ export type SideWins = { citizen: number; mafia: number; independent: number };
 export type PlayerRecord = {
   userId: string;
   name: string;
+  nameFa: string;
   played: number;
   wins: number;
   winsBySide: SideWins;
@@ -40,6 +41,7 @@ export function computeStats(
     byUser.set(member.id, {
       userId: member.id,
       name: member.displayNameEn?.trim() || member.displayName,
+      nameFa: member.displayName?.trim() || member.displayNameEn,
       played: 0,
       wins: 0,
       winsBySide: { ...EMPTY_SIDES },
@@ -57,6 +59,7 @@ export function computeStats(
       const row = byUser.get(player.userId) ?? {
         userId: player.userId,
         name,
+        nameFa: player.user.displayName?.trim() || name,
         played: 0,
         wins: 0,
         winsBySide: { ...EMPTY_SIDES },
@@ -80,6 +83,7 @@ export function computeStats(
   const me = byUser.get(meId) ?? {
     userId: meId,
     name: "",
+    nameFa: "",
     played: 0,
     wins: 0,
     winsBySide: { ...EMPTY_SIDES },
@@ -99,22 +103,6 @@ export function countSides(players: { faction: string }[]): SideWins {
   return sides;
 }
 
-export function durationLabel(startedAt?: string | Date | null, finishedAt?: string | Date | null) {
-  if (!startedAt || !finishedAt) return null;
-  const start = new Date(startedAt).getTime();
-  const end = new Date(finishedAt).getTime();
-  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return null;
-  const mins = Math.round((end - start) / 60000);
-  if (mins < 60) return `${Math.max(0, mins)} min`;
-  const hours = Math.floor(mins / 60);
-  const rest = mins % 60;
-  return rest ? `${hours}h ${rest}m` : `${hours}h`;
-}
-
-export function sideLine(sides: SideWins) {
-  return `Citizen ${sides.citizen} · Mafia ${sides.mafia} · Independent ${sides.independent}`;
-}
-
 export function gameOverview(game: {
   currentDay: number;
   startedAt?: string | Date | null;
@@ -129,7 +117,6 @@ export function gameOverview(game: {
     days: game.currentDay,
     livingBySide: countSides(living),
     dealtBySide: countSides(game.players),
-    durationLabel: durationLabel(game.startedAt, game.finishedAt),
   };
 }
 
@@ -137,6 +124,14 @@ export function eventLane(status: string): "open" | "live" | "past" {
   if (status === "finished") return "past";
   if (status === "in_progress") return "live";
   return "open";
+}
+
+export function eventStatusKey(status: string) {
+  if (status === "finished") return "statusFinished" as const;
+  if (status === "in_progress") return "inPlay" as const;
+  if (status === "roles_assigned") return "rolesDealt" as const;
+  if (status === "scenario_finalized") return "scenarioReady" as const;
+  return "statusSetup" as const;
 }
 
 export function gameHasStarted(status: string) {
@@ -170,13 +165,6 @@ export function hasFinalizedScenario(status: string) {
     status === "in_progress" ||
     status === "finished"
   );
-}
-
-export function factionLabel(faction: string) {
-  if (faction === "mafia") return "Mafia";
-  if (faction === "independent") return "Independent";
-  if (faction === "citizen") return "Citizen";
-  return faction;
 }
 
 export function asFaction(value: string): Faction | undefined {

@@ -12,19 +12,24 @@ import {
 } from "@/lib/catalog";
 
 function parseMeta(formData: FormData) {
-  const nameEn = String(formData.get("nameEn") ?? "").trim();
+  const nameFa = String(formData.get("name") ?? "").trim();
+  const nameEnRaw = String(formData.get("nameEn") ?? "").trim();
+  const name = nameFa || nameEnRaw;
+  const nameEn = nameEnRaw || nameFa;
+  const description = String(formData.get("notes") ?? "").trim();
+  const descriptionEn = String(formData.get("notesEn") ?? "").trim() || description;
   const host = Math.min(1, Math.max(0, Number(formData.get("qty_host")) || 0));
   const assistant = Math.min(1, Math.max(0, Number(formData.get("qty_assistant")) || 0));
   const narratorCount = Math.min(2, Math.max(1, host + assistant || 1));
   const qty = parseRoleQuantities(formData);
   const players = playerCount(qty);
   const attendeeCount = narratorCount + players;
-  return { nameEn, narratorCount, qty, players, attendeeCount };
+  return { name, nameEn, description, descriptionEn, narratorCount, qty, players, attendeeCount };
 }
 
 export async function createScenarioAction(formData: FormData) {
   await requireAdmin();
-  const { nameEn, narratorCount, qty, players, attendeeCount } = parseMeta(formData);
+  const { name, nameEn, description, descriptionEn, narratorCount, qty, players, attendeeCount } = parseMeta(formData);
   if (!nameEn) return { error: "missing" };
   if (players < 1) return { error: "roles" };
   const exists = await prisma.scenario.findUnique({ where: { nameEn } });
@@ -32,10 +37,10 @@ export async function createScenarioAction(formData: FormData) {
 
   const scenario = await prisma.scenario.create({
     data: {
-      name: nameEn,
+      name,
       nameEn,
-      descriptionEn: String(formData.get("notes") ?? "").trim(),
-      description: String(formData.get("notes") ?? "").trim(),
+      description,
+      descriptionEn,
       attendeeCount,
       narratorCount,
       supportedPlayerCount: players,
@@ -58,7 +63,7 @@ export async function createScenarioAction(formData: FormData) {
 
 export async function updateScenarioAction(id: string, formData: FormData) {
   await requireAdmin();
-  const { nameEn, narratorCount, qty, players, attendeeCount } = parseMeta(formData);
+  const { name, nameEn, description, descriptionEn, narratorCount, qty, players, attendeeCount } = parseMeta(formData);
   if (!nameEn) return { error: "missing" };
   if (players < 1) return { error: "roles" };
   const clash = await prisma.scenario.findFirst({ where: { nameEn, NOT: { id } } });
@@ -69,10 +74,10 @@ export async function updateScenarioAction(id: string, formData: FormData) {
     prisma.scenario.update({
       where: { id },
       data: {
-        name: nameEn,
+        name,
         nameEn,
-        descriptionEn: String(formData.get("notes") ?? "").trim(),
-        description: String(formData.get("notes") ?? "").trim(),
+        description,
+        descriptionEn,
         attendeeCount,
         narratorCount,
         supportedPlayerCount: players,

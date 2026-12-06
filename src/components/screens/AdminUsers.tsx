@@ -1,8 +1,7 @@
 "use client";
 
-import Link from "next/link";
 import { useLang } from "@/lib/lang";
-import { Button, Panel } from "@/components/ui";
+import { Button, Icon, ListGroup, ListRow, SeatAvatar, StatusPill } from "@/components/ui";
 
 type UserRow = {
   id: string;
@@ -16,38 +15,39 @@ type UserRow = {
 };
 
 export function AdminUsers({ users }: { users: UserRow[] }) {
-  const { t } = useLang();
+  const { lang, t, name } = useLang();
+  const sorted = [...users].sort((a, b) => name(a).localeCompare(name(b), lang));
 
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <Button href="/admin/users/new">{t("inviteUser")}</Button>
-      <Panel className="space-y-2 p-2">
-        {users.map((user) => {
-          const status = !user.enabled
-            ? t("disabled")
-            : user.hasPassword
-              ? t("enabled")
-              : t("pendingInvite");
+      <Button href="/admin/users/new">
+        <Icon name="plus" className="h-5 w-5" />
+        {t("inviteUser")}
+      </Button>
+      <ListGroup>
+        {sorted.map((user) => {
+          const status = !user.enabled ? t("disabled") : user.hasPassword ? t("enabled") : t("pendingInvite");
           return (
-            <Link
+            <ListRow
               key={user.id}
               href={`/admin/users/${user.id}`}
-              className="flex items-center justify-between gap-3 rounded-2xl bg-bg-elev px-3 py-3"
-            >
-              <div className="min-w-0">
-                <p className="truncate font-medium">
-                  {user.displayNameEn || user.displayName}
-                  {user.isAdmin ? " ★" : ""}
-                </p>
-                <p className="truncate text-xs text-muted">{user.email}</p>
-              </div>
-              <span className={`shrink-0 text-[11px] ${user.enabled ? "text-citizen" : "text-red-2"}`}>
-                {status}
-              </span>
-            </Link>
+              label={
+                <span className="flex items-center gap-2">
+                  <SeatAvatar name={name(user)} size="sm" />
+                  <span className="min-w-0 truncate">
+                    {name(user)}
+                    {user.isAdmin ? <span className="text-sm text-accent"> · {t("admin")}</span> : null}
+                  </span>
+                </span>
+              }
+              hint={<span dir="ltr">{user.email}</span>}
+              trailing={
+                <StatusPill tone={!user.enabled ? "muted" : user.hasPassword ? "live" : "accent"}>{status}</StatusPill>
+              }
+            />
           );
         })}
-      </Panel>
+      </ListGroup>
     </div>
   );
 }

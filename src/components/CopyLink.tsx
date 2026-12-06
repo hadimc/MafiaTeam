@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLang } from "@/lib/lang";
-import { Button } from "@/components/ui";
+import { Button, Icon } from "@/components/ui";
 
 export function CopyLink({ url, label }: { url: string; label?: string }) {
   const { t } = useLang();
@@ -10,28 +10,25 @@ export function CopyLink({ url, label }: { url: string; label?: string }) {
 
   return (
     <div className="space-y-2">
-      <p className="text-sm font-medium">{label ?? t("linkReady")}</p>
-      <p className="break-all rounded-2xl bg-bg-elev px-3 py-2 text-xs text-muted">{url}</p>
+      <p className="text-[15px] font-medium">{label ?? t("linkReady")}</p>
+      <p dir="ltr" className="break-all rounded-2xl bg-bg-elev px-3 py-2 text-sm text-muted">
+        {url}
+      </p>
       <Button
-        variant="ghost"
+        variant="secondary"
         onClick={async () => {
           await navigator.clipboard.writeText(url);
           setCopied(true);
         }}
       >
+        <Icon name={copied ? "check" : "copy"} className="h-5 w-5" />
         {copied ? t("copied") : t("copyLink")}
       </Button>
     </div>
   );
 }
 
-export function CopyLinkIcon({
-  path,
-  label,
-}: {
-  path: string;
-  label?: string;
-}) {
+export function CopyLinkIcon({ path, label }: { path: string; label?: string }) {
   const { t } = useLang();
   const [copied, setCopied] = useState(false);
 
@@ -47,18 +44,9 @@ export function CopyLinkIcon({
       onClick={() => void copy()}
       title={copied ? t("copied") : (label ?? t("copyLink"))}
       aria-label={copied ? t("copied") : (label ?? t("copyLink"))}
-      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-line bg-card/80 text-gold active:scale-[0.98]"
+      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-accent active:bg-raised"
     >
-      {copied ? (
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M5 12l5 5L20 7" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">
-          <path d="M10 13a5 5 0 0 0 7.07 0l1.41-1.41a5 5 0 0 0-7.07-7.07L10 5.93" />
-          <path d="M14 11a5 5 0 0 0-7.07 0L5.5 12.41a5 5 0 0 0 7.07 7.07L14 18.07" />
-        </svg>
-      )}
+      <Icon name={copied ? "check" : "copy"} className="h-5 w-5" />
     </button>
   );
 }
@@ -85,8 +73,9 @@ export function ShareJoinLink({
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted">{hint ?? t("shareLinkHint")}</p>
-      <Button variant="ghost" onClick={() => void copy()}>
+      <p className="px-1 text-sm text-muted">{hint ?? t("shareLinkHint")}</p>
+      <Button variant="secondary" onClick={() => void copy()}>
+        <Icon name={copied ? "check" : "share"} className="h-5 w-5" />
         {copied ? t("copied") : (label ?? t("shareLink"))}
       </Button>
     </div>

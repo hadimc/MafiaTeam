@@ -1,40 +1,75 @@
 "use client";
 
+import { useState } from "react";
 import { useLang } from "@/lib/lang";
-import { Button, Panel, fieldClass } from "@/components/ui";
+import { Button, Icon, Field, ListGroup, ListRow, Sheet, fieldClass } from "@/components/ui";
 import { createRuleAction, deleteRuleAction, updateRuleAction } from "@/server/actions/rules";
 
-type Rule = { id: string; titleEn: string; bodyEn: string };
+type Rule = { id: string; title: string; titleEn: string; body: string; bodyEn: string };
 
 export function AdminRules({ rules }: { rules: Rule[] }) {
-  const { t } = useLang();
+  const { t, pick } = useLang();
+  const [editing, setEditing] = useState<Rule | "new" | null>(null);
+  const rule = editing && editing !== "new" ? editing : null;
+
   return (
     <div className="flex flex-1 flex-col gap-4">
-      {rules.map((rule) => (
-        <form key={rule.id} action={updateRuleAction.bind(null, rule.id)}>
-          <Panel className="space-y-3">
-            <input name="title" defaultValue={rule.titleEn} className={fieldClass} />
-            <textarea name="body" defaultValue={rule.bodyEn} rows={5} className={`${fieldClass} h-auto py-3`} />
-            <div className="grid grid-cols-2 gap-2">
-              <Button type="submit">{t("save")}</Button>
-              <Button
-                variant="danger"
-                onClick={() => deleteRuleAction(rule.id)}
-              >
-                {t("deleteRule")}
-              </Button>
-            </div>
-          </Panel>
+      <Button onClick={() => setEditing("new")}>
+        <Icon name="plus" className="h-5 w-5" />
+        {t("newRule")}
+      </Button>
+      {rules.length ? (
+        <ListGroup>
+          {rules.map((row) => (
+            <ListRow
+              key={row.id}
+              icon="book"
+              label={pick(row.title, row.titleEn)}
+              hint={pick(row.body, row.bodyEn)}
+              onClick={() => setEditing(row)}
+            />
+          ))}
+        </ListGroup>
+      ) : null}
+
+      <Sheet open={Boolean(editing)} onClose={() => setEditing(null)} title={rule ? t("editRule") : t("newRule")}>
+        <form
+          key={rule?.id ?? "new"}
+          action={async (formData) => {
+            if (rule) await updateRuleAction(rule.id, formData);
+            else await createRuleAction(formData);
+            setEditing(null);
+          }}
+          className="space-y-3 pb-4"
+        >
+          <Field label={`${t("ruleTitle")} · فارسی`}>
+            <input name="title" required dir="rtl" defaultValue={rule?.title ?? ""} className={fieldClass} />
+          </Field>
+          <Field label={`${t("ruleBody")} · فارسی`}>
+            <textarea name="body" required dir="rtl" rows={4} defaultValue={rule?.body ?? ""} className={`${fieldClass} h-auto py-3`} />
+          </Field>
+          <Field label={`${t("ruleTitle")} · English`}>
+            <input name="titleEn" dir="ltr" defaultValue={rule?.titleEn ?? ""} className={fieldClass} />
+          </Field>
+          <Field label={`${t("ruleBody")} · English`}>
+            <textarea name="bodyEn" dir="ltr" rows={4} defaultValue={rule?.bodyEn ?? ""} className={`${fieldClass} h-auto py-3`} />
+          </Field>
+          <Button type="submit" size="lg">
+            {t("save")}
+          </Button>
+          {rule ? (
+            <Button
+              variant="danger"
+              onClick={async () => {
+                await deleteRuleAction(rule.id);
+                setEditing(null);
+              }}
+            >
+              {t("deleteRule")}
+            </Button>
+          ) : null}
         </form>
-      ))}
-      <form action={createRuleAction}>
-        <Panel className="space-y-3">
-          <h2 className="font-semibold">{t("newRule")}</h2>
-          <input name="title" placeholder={t("ruleTitle")} className={fieldClass} />
-          <textarea name="body" placeholder={t("ruleBody")} rows={4} className={`${fieldClass} h-auto py-3`} />
-          <Button type="submit">{t("confirm")}</Button>
-        </Panel>
-      </form>
+      </Sheet>
     </div>
   );
 }

@@ -16,7 +16,7 @@ export const mockEvent = {
   date: { fa: "جمعه ۲۱ اوت، ۲۱:۰۰", en: "Friday Aug 21, 9:00 PM" },
   location: { fa: "باشگاه", en: "The clubhouse" },
   status: { fa: "نقش‌ها توزیع شد", en: "Roles assigned" },
-  narrator: { fa: "راوی", en: "Host" },
+  narrator: { fa: "مادریتور", en: "Host" },
   scenario: {
     name: { fa: "۱۴ نفره — کلاسیک", en: "14-player classic" },
     counts: { mafia: 4, citizen: 9, independent: 1 },

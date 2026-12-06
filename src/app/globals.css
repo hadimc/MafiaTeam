@@ -1,38 +1,56 @@
 @import "tailwindcss";
 
 :root {
-  --bg: #0b0908;
-  --bg-elev: #14110f;
-  --card: #171310;
-  --line: rgba(232, 197, 71, 0.14);
-  --ink: #f6f0e6;
-  --muted: #a89f93;
-  --red: #c41e3a;
-  --red-2: #e11d48;
-  --gold: #e8c547;
-  --gold-2: #b8922a;
-  --citizen: #34d399;
+  --bg: #0e1420;
+  --bg-elev: #141b29;
+  --card: #18202f;
+  --raised: #222c3f;
+  --line: #2b3649;
+  --ink: #eef2f8;
+  --muted: #a3afc2;
+  --accent: #5aa9ff;
+  --accent-ink: #08111f;
+  --citizen: #4ade80;
   --mafia: #fb7185;
   --indie: #c4b5fd;
+  --danger: #f87171;
+  --warn: #fbbf24;
+}
+
+[data-theme="day"] {
+  --bg: #f6f4ef;
+  --bg-elev: #fbfaf7;
+  --card: #ffffff;
+  --raised: #ece9e2;
+  --line: #d6d1c6;
+  --ink: #1b2230;
+  --muted: #586273;
+  --accent: #1d6fd6;
+  --accent-ink: #ffffff;
+  --citizen: #15803d;
+  --mafia: #d92d4a;
+  --indie: #7c3aed;
+  --danger: #c81e3a;
+  --warn: #b45309;
+  color-scheme: light;
 }
 
 @theme inline {
   --color-bg: var(--bg);
   --color-bg-elev: var(--bg-elev);
   --color-card: var(--card);
+  --color-raised: var(--raised);
   --color-line: var(--line);
   --color-ink: var(--ink);
   --color-muted: var(--muted);
-  --color-red: var(--red);
-  --color-red-2: var(--red-2);
-  --color-gold: var(--gold);
-  --color-gold-2: var(--gold-2);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
   --color-citizen: var(--citizen);
   --color-mafia: var(--mafia);
   --color-indie: var(--indie);
-  --font-sans: var(--font-geist);
-  --font-display: var(--font-cinzel);
-  --font-farsi: var(--font-vazir);
+  --color-danger: var(--danger);
+  --color-warn: var(--warn);
+  --font-sans: var(--font-vazir);
 }
 
 * {
@@ -41,6 +59,7 @@
 
 html {
   color-scheme: dark;
+  -webkit-text-size-adjust: 100%;
 }
 
 html,
@@ -51,42 +70,40 @@ body {
 }
 
 body {
-  font-family: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  background:
-    radial-gradient(1200px 520px at 50% -8%, rgba(196, 30, 58, 0.22), transparent 58%),
-    radial-gradient(900px 420px at 100% 110%, rgba(232, 197, 71, 0.08), transparent 52%),
-    radial-gradient(700px 320px at 0% 80%, rgba(52, 211, 153, 0.05), transparent 50%),
-    var(--bg);
+  font-family: var(--font-vazir), ui-sans-serif, system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.7;
+  -webkit-tap-highlight-color: transparent;
 }
 
-body::before {
-  content: "";
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  opacity: 0.045;
-  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+/* Letter-spacing breaks the joining of Persian letters. */
+html[lang="fa"] * {
+  letter-spacing: normal !important;
 }
 
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 
 .display {
-  font-family: var(--font-cinzel), ui-serif, Georgia, serif;
-  letter-spacing: 0.06em;
+  font-weight: 700;
+  line-height: 1.35;
 }
 
-.farsi {
-  font-family: var(--font-vazir), var(--font-geist), sans-serif;
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+.safe-bottom {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
 }
 
 .card-3d {
   transform-style: preserve-3d;
-  transition: transform 0.75s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
   user-select: none;
   -webkit-user-select: none;
 }
@@ -105,20 +122,27 @@ select {
 
 .playing-card {
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.55),
-    inset 0 0 0 1px rgba(232, 197, 71, 0.45),
-    inset 0 0 0 8px #120e0b,
-    inset 0 0 0 9px rgba(232, 197, 71, 0.28);
+    0 20px 50px rgba(0, 0, 0, 0.45),
+    inset 0 0 0 1px rgba(255, 255, 255, 0.12);
 }
 
 .card-pattern {
-  background-color: #3b0d14;
+  background-color: #16213a;
   background-image:
-    repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(232, 197, 71, 0.07) 10px, rgba(232, 197, 71, 0.07) 11px),
-    repeating-linear-gradient(-45deg, transparent, transparent 10px, rgba(0, 0, 0, 0.18) 10px, rgba(0, 0, 0, 0.18) 11px),
-    radial-gradient(circle at 50% 50%, #5a1520, #2a0a0f 70%);
+    repeating-linear-gradient(45deg, transparent, transparent 10px, rgba(90, 169, 255, 0.08) 10px, rgba(90, 169, 255, 0.08) 11px),
+    repeating-linear-gradient(-45deg, transparent, transparent 10px, rgba(0, 0, 0, 0.2) 10px, rgba(0, 0, 0, 0.2) 11px),
+    radial-gradient(circle at 50% 50%, #1f3157, #0d1424 70%);
 }
 
-.timer-ring {
-  background: conic-gradient(var(--gold) var(--p), rgba(232, 197, 71, 0.12) 0);
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+.sheet-up {
+  animation: sheet-up 0.22s ease-out;
 }

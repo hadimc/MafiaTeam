@@ -1,7 +1,7 @@
 "use client";
 
 import { DEALABLE_ROLES } from "@/lib/catalog";
-import { fieldClass } from "@/components/ui";
+import { Field, fieldClass } from "@/components/ui";
 import { useLang } from "@/lib/lang";
 import type { ZodiacRules } from "@/lib/zodiac";
 
@@ -14,15 +14,16 @@ export function ZodiacRulesFields({
   value: ZodiacRules;
   onChange: (next: ZodiacRules) => void;
 }) {
-  const { t } = useLang();
+  const { t, pick } = useLang();
   if ((qty.zodiac ?? 0) < 1) return null;
   const cursedChoices = DEALABLE_ROLES.filter((role) => role.key !== "zodiac");
   return (
     <div className="space-y-3 rounded-2xl border border-line bg-bg-elev px-4 py-3.5">
-      <h3 className="font-medium">{t("zodiacRules")}</h3>
-      <p className="text-[12px] text-muted">{t("zodiacRulesHint")}</p>
-      <label className="block text-sm">
-        <span className="mb-1 block text-muted">{t("zodiacMortality")}</span>
+      <div>
+        <h3 className="font-bold">{t("zodiacRules")}</h3>
+        <p className="text-sm text-muted">{t("zodiacRulesHint")}</p>
+      </div>
+      <Field label={t("zodiacMortality")}>
         <select
           className={fieldClass}
           name="zodiacMortality"
@@ -33,9 +34,8 @@ export function ZodiacRulesFields({
           <option value="one_shield">{t("zodiacOneShield")}</option>
           <option value="no_shield">{t("zodiacNoShield")}</option>
         </select>
-      </label>
-      <label className="block text-sm">
-        <span className="mb-1 block text-muted">{t("zodiacShootNights")}</span>
+      </Field>
+      <Field label={t("zodiacShootNights")}>
         <select
           className={fieldClass}
           name="zodiacShootNights"
@@ -46,9 +46,8 @@ export function ZodiacRulesFields({
           <option value="odd">{t("zodiacOddNights")}</option>
           <option value="even">{t("zodiacEvenNights")}</option>
         </select>
-      </label>
-      <label className="block text-sm">
-        <span className="mb-1 block text-muted">{t("zodiacCursedTarget")}</span>
+      </Field>
+      <Field label={t("zodiacCursedTarget")}>
         <select
           className={fieldClass}
           name="zodiacCursedRole"
@@ -58,11 +57,11 @@ export function ZodiacRulesFields({
           <option value="">{t("zodiacCursedNone")}</option>
           {cursedChoices.map((role) => (
             <option key={role.key} value={role.key}>
-              {role.nameEn}
+              {pick(role.name, role.nameEn)}
             </option>
           ))}
         </select>
-      </label>
+      </Field>
     </div>
   );
 }

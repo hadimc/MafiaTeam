@@ -1,20 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import { Cinzel, Geist, Vazirmatn } from "next/font/google";
+import { cookies } from "next/headers";
+import { Vazirmatn } from "next/font/google";
 import { LangProvider } from "@/lib/lang";
+import { LANG_COOKIE, readLangCookie } from "@/lib/i18n";
 import { AppShell } from "@/components/AppShell";
 import { getSessionUser } from "@/lib/auth";
 import "./globals.css";
-
-const geist = Geist({
-  variable: "--font-geist",
-  subsets: ["latin"],
-});
-
-const cinzel = Cinzel({
-  variable: "--font-cinzel",
-  subsets: ["latin"],
-  weight: ["400", "600", "700"],
-});
 
 const vazir = Vazirmatn({
   variable: "--font-vazir",
@@ -22,26 +13,24 @@ const vazir = Vazirmatn({
 });
 
 export const metadata: Metadata = {
-  title: "MafiaTeam",
-  description: "Organize, deal, and narrate in-person Mafia nights",
+  title: "مافیا تیم · MafiaTeam",
+  description: "Organize, deal, and moderate in-person Mafia nights",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#0b0908",
+  viewportFit: "cover",
+  themeColor: "#0e1420",
 };
 
 export default async function RootLayout({ children }: LayoutProps<"/">) {
-  const user = await getSessionUser();
+  const [user, store] = await Promise.all([getSessionUser(), cookies()]);
+  const lang = readLangCookie(store.get(LANG_COOKIE)?.value);
   return (
-    <html
-      lang="en"
-      dir="ltr"
-      className={`${geist.variable} ${cinzel.variable} ${vazir.variable} h-full antialiased`}
-    >
+    <html lang={lang} dir={lang === "fa" ? "rtl" : "ltr"} className={`${vazir.variable} h-full antialiased`}>
       <body className="min-h-full">
-        <LangProvider>
+        <LangProvider lang={lang}>
           <AppShell user={user}>{children}</AppShell>
         </LangProvider>
       </body>
