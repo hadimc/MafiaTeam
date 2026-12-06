@@ -7,6 +7,7 @@ import { displayScenarioName } from "@/lib/briefing";
 import {
   formatGameDuration,
   pickPlayerOfTheGame,
+  playLabelKey,
   potgWhyKey,
   recapHighlights,
   recapTimeline,
@@ -14,7 +15,9 @@ import {
   type RecapAction,
   type RecapPlayer,
 } from "@/lib/gameRecap";
+import type { ScoreVote } from "@/lib/playerScore";
 import { asFaction, gameOverview, type SideWins } from "@/lib/stats";
+import type { ZodiacRules } from "@/lib/zodiac";
 
 type ResultsEvent = {
   slug: string;
@@ -30,6 +33,8 @@ type ResultsGame = {
   finishedAt: string | null;
   players: RecapPlayer[];
   actions: RecapAction[];
+  votes: ScoreVote[];
+  zodiacRules: ZodiacRules;
 };
 
 export function EventResults({ event, game }: { event: ResultsEvent; game: ResultsGame }) {
@@ -38,7 +43,10 @@ export function EventResults({ event, game }: { event: ResultsEvent; game: Resul
   const winnerFaction = winner ? asFaction(winner) : undefined;
   const overview = gameOverview(game);
   const duration = formatGameDuration(game.startedAt, game.finishedAt, lang);
-  const potg = pickPlayerOfTheGame(game.players, winner, game.actions);
+  const potg = pickPlayerOfTheGame(game.players, winner, game.actions, {
+    votes: game.votes,
+    zodiacRules: game.zodiacRules,
+  });
   const timeline = recapTimeline(game.actions);
   const highlights = recapHighlights(game.actions);
   const title = fa ? event.title || event.titleEn : event.titleEn || event.title;
@@ -119,6 +127,25 @@ export function EventResults({ event, game }: { event: ResultsEvent; game: Resul
             </div>
           </div>
           <p className="text-sm leading-6 text-muted">{tx(potgWhyKey(potg.why))}</p>
+          {potg.plays.length ? (
+            <ol className="space-y-1.5 text-sm">
+              {potg.plays.map((play, index) => {
+                const target = play.targetPlayerId ? byId.get(play.targetPlayerId) : undefined;
+                return (
+                  <li
+                    key={`${play.actionType}-${play.day}-${index}`}
+                    className="flex items-center justify-between gap-3 rounded-2xl bg-bg-elev px-3 py-2"
+                  >
+                    <span className="min-w-0 truncate">
+                      {tx("day")} {play.day} · {tx(playLabelKey(play.actionType))}
+                      {target && play.actionType !== "threat" ? ` → ${personName(target)}` : ""}
+                    </span>
+                    <span className="shrink-0 text-gold">+{play.points.toFixed(1)}</span>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : null}
         </Panel>
       ) : null}
 
@@ -149,7 +176,10 @@ export function EventResults({ event, game }: { event: ResultsEvent; game: Resul
                 </span>
                 <span className="flex shrink-0 flex-col items-end gap-1">
                   {faction ? <FactionPill faction={faction} farsi={fa} /> : null}
-                  {won ? <span className="text-[11px] text-gold">{tx("won")}</span> : null}
+                  <span className="text-[11px] text-muted">
+                    {won ? <span className="text-gold">{tx("won")} · </span> : null}
+                    {tx("potgScore")} {(potg?.scores.get(player.id)?.total ?? 0).toFixed(1)}
+                  </span>
                 </span>
               </li>
             );

@@ -1,3 +1,7 @@
+import type { Msg } from "./i18n";
+import { bestPlayer, scoreGame, topPlays, type ScoreVote } from "./playerScore";
+import type { ZodiacRules } from "./zodiac";
+
 export type RecapPlayer = {
   id: string;
   userId: string;
@@ -16,50 +20,62 @@ export type RecapAction = {
   dayNumber: number;
   phase?: string | null;
   targetPlayerId?: string | null;
+  actorPlayerId?: string | null;
+  metadata?: string | null;
   messageEn?: string;
   message?: string;
 };
 
-export type PotgWhy = "indie_win" | "survived_win" | "named_win" | "winner" | "last_standing";
+export type PotgWhy = "indie_win" | "survived_win" | "named_win" | "winner" | "impact" | "special";
 
 const NAMED = new Set(["villager", "mafioso"]);
 
-function impact(player: RecapPlayer, actions: RecapAction[]) {
-  return actions.filter((action) => {
-    if (action.targetPlayerId === player.id) {
-      return ["revive", "exit_card", "shieldBreak", "saulConvert"].includes(action.actionType);
-    }
-    return false;
-  }).length;
-}
-
-export function pickPlayerOfTheGame(players: RecapPlayer[], winner: string | null, actions: RecapAction[] = []) {
+export function pickPlayerOfTheGame(
+  players: RecapPlayer[],
+  winner: string | null,
+  actions: RecapAction[] = [],
+  extra: { votes?: ScoreVote[]; zodiacRules?: ZodiacRules } = {},
+) {
   if (players.length === 0) return null;
-  const ranked = [...players].sort((a, b) => {
-    const as = score(a, winner, actions);
-    const bs = score(b, winner, actions);
-    if (bs !== as) return bs - as;
-    return a.seatNumber - b.seatNumber;
-  });
-  const player = ranked[0];
-  if (!player) return null;
-  const won = Boolean(winner && player.faction === winner);
-  let why: PotgWhy = "last_standing";
-  if (won && player.faction === "independent") why = "indie_win";
-  else if (won && player.alive) why = "survived_win";
-  else if (won && !NAMED.has(player.roleKey)) why = "named_win";
-  else if (won) why = "winner";
-  return { player, why };
+  const scored = scoreGame({ players, actions, winner, votes: extra.votes, zodiacRules: extra.zodiacRules });
+  const top = bestPlayer(scored, players, winner);
+  const player = players.find((item) => item.id === top?.playerId);
+  if (!player || !top) return null;
+  const plays = topPlays(top);
+  let why: PotgWhy;
+  if (top.special) why = "special";
+  else if (plays.length) why = "impact";
+  else if (player.faction === "independent") why = "indie_win";
+  else if (player.alive) why = "survived_win";
+  else if (!NAMED.has(player.roleKey)) why = "named_win";
+  else why = "winner";
+  return { player, why, plays, scores: scored.players };
 }
 
-function score(player: RecapPlayer, winner: string | null, actions: RecapAction[]) {
-  let value = 0;
-  if (winner && player.faction === winner) value += 20;
-  if (player.alive) value += 8;
-  if (player.faction === "independent") value += 5;
-  if (!NAMED.has(player.roleKey)) value += 3;
-  value += impact(player, actions);
-  return value;
+const PLAY_LABEL: Record<string, Msg> = {
+  mafiaShot: "playMafiaShot",
+  sixthSense: "playSixthSense",
+  saul: "playSaul",
+  lecter: "playLecter",
+  matador: "playMatador",
+  watson: "playWatson",
+  leon: "playLeon",
+  kane: "playKane",
+  detective: "playDetective",
+  constantine: "playConstantine",
+  zodiac: "playZodiac",
+  handcuffs: "playHandcuffs",
+  jack: "playJack",
+  gunnerShot: "playGunnerShot",
+  mayorCoupon: "playMayor",
+  mayorVeto: "playMayor",
+  ballot: "playBallot",
+  defense: "playDefense",
+  threat: "playThreat",
+};
+
+export function playLabelKey(actionType: string): Msg {
+  return PLAY_LABEL[actionType] ?? "playOther";
 }
 
 export function recapTimeline(actions: RecapAction[]) {
@@ -92,7 +108,8 @@ export function potgWhyKey(why: PotgWhy) {
   if (why === "survived_win") return "potgSurvivedWin" as const;
   if (why === "named_win") return "potgNamedWin" as const;
   if (why === "winner") return "potgWinner" as const;
-  return "potgLastStanding" as const;
+  if (why === "special") return "potgSpecial" as const;
+  return "potgImpact" as const;
 }
 
 export function formatGameDuration(
