@@ -12,7 +12,9 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
     <ScenarioEditor
       scenario={{
         id: scenario.id,
+        name: scenario.name,
         nameEn: scenario.nameEn,
+        description: scenario.description,
         descriptionEn: scenario.descriptionEn,
         narratorCount: scenario.narratorCount,
         eventCount: scenario._count.events,

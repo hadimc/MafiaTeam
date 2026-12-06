@@ -14,6 +14,9 @@ import {
   type RoleDef,
 } from "@/engine";
 import { CATALOG_BY_KEY, nightStepLabel } from "@/lib/catalog";
+import { faDigits } from "@/lib/i18n";
+import { stageName } from "@/lib/narratorCopy";
+import { nightNoteText } from "@/lib/nightNotes";
 import { canManageEventScenario, getGameForNarrator, isNarrator, readSnapshot, snapshotFromScenario } from "@/lib/queries";
 import {
   activeJackCurse,
@@ -193,8 +196,8 @@ export async function setStageAction(
     data.currentPhase,
     user.id,
     "stage",
-    `مرحله: ${data.currentPhase} ${data.currentDay}`,
-    `Stage: ${data.currentPhase} ${data.currentDay}`,
+    `شروع ${stageName(to, "fa", faDigits)}`,
+    `${stageName(to, "en", String)} started`,
   );
   revalidateGame(gameId, game.event.slug);
   return jackOut ? { jackOut } : {};
@@ -301,15 +304,25 @@ async function applyNightResolution(gameId: string, nightNumber: number) {
     await revivePlayerAction(gameId, playerId, meta);
   }
 
-  if (result.leaveIds.length || result.returnIds.length || result.shieldBreakIds.length || result.notes.length) {
+  const blocks = nightDisables(game.actions, game.players, nightNumber).map((hit) => {
+    const player = game.players.find((item) => item.id === hit.id);
+    const fa = player ? `${player.user.displayName} (${player.roleName})` : "?";
+    const en = player ? `${player.user.displayNameEn || player.user.displayName} (${player.roleNameEn})` : "?";
+    return hit.source === "handcuffs"
+      ? { fa: `دستبند: ${fa} نتوانست کاری کند.`, en: `Handcuffs: ${en} could not act.` }
+      : { fa: `ماتادور: ${fa} نتوانست کاری کند.`, en: `Matador: ${en} could not act.` };
+  });
+  const linesFa = [...blocks.map((line) => line.fa), ...result.notes.map((note) => nightNoteText(note, "fa"))];
+  const linesEn = [...blocks.map((line) => line.en), ...result.notes];
+  if (result.leaveIds.length || result.returnIds.length || result.shieldBreakIds.length || linesEn.length) {
     await log(
       gameId,
       nightNumber,
       "night_resolution",
       user.id,
       "nightResolved",
-      result.notes.join(" ") || "Night resolved",
-      result.notes.join(" ") || "Night resolved",
+      linesFa.join("\n") || "شب تمام شد",
+      linesEn.join("\n") || "Night resolved",
       undefined,
       meta,
     );
@@ -363,6 +376,7 @@ export async function recordStageAction(
   messageEn: string,
   targetPlayerId?: string,
   metadata?: string,
+  message?: string,
 ) {
   const { user, game } = await narratorGame(gameId);
   const requiredRole = NIGHT_ACTION_ROLE[actionType];
@@ -438,12 +452,16 @@ export async function recordStageAction(
     await reverseTonightTypes(gameId, game.currentDay, replaceTypes);
   }
 
-  if ((actionType === "matador" || actionType === "handcuffs") && targetPlayerId) {
-    const target = game.players.find((player) => player.id === targetPlayerId);
-    const blockedTypes = nightActionTypesForRole(target?.roleKey);
-    if (blockedTypes.length) {
-      await reverseTonightTypes(gameId, game.currentDay, blockedTypes);
-    }
+  const blockedPlayer =
+    (actionType === "matador" || actionType === "handcuffs") && targetPlayerId
+      ? game.players.find((player) => player.id === targetPlayerId)
+      : undefined;
+  const blockedTypes = nightActionTypesForRole(blockedPlayer?.roleKey);
+  const cancelled = game.actions.filter(
+    (action) => action.dayNumber === game.currentDay && blockedTypes.includes(action.actionType) && action.targetPlayerId,
+  );
+  if (blockedTypes.length) {
+    await reverseTonightTypes(gameId, game.currentDay, blockedTypes);
   }
 
   await log(
@@ -452,14 +470,152 @@ export async function recordStageAction(
     game.currentPhase,
     user.id,
     actionType,
-    messageEn,
+    message || messageEn,
     messageEn,
     targetPlayerId,
     metadata,
   );
+  if (blockedPlayer && cancelled.length) {
+    const by = actionType === "matador" ? { fa: "ماتادور", en: "Matador" } : { fa: "دستبند", en: "Handcuffs" };
+    const lostFa = cancelled.map((action) => action.message).join("، ");
+    const lostEn = cancelled.map((action) => action.messageEn).join(", ");
+    await log(
+      gameId,
+      game.currentDay,
+      game.currentPhase,
+      user.id,
+      "cancelled",
+      `${by.fa} توانایی ${blockedPlayer.user.displayName} (${blockedPlayer.roleName}) را گرفت. لغو شد: ${lostFa}`,
+      `${by.en} blocked ${blockedPlayer.user.displayNameEn || blockedPlayer.user.displayName} (${blockedPlayer.roleNameEn}). Cancelled: ${lostEn}`,
+      undefined,
+      JSON.stringify({ playerId: blockedPlayer.id, source: actionType, fa: lostFa, en: lostEn }),
+    );
+  }
   if (actionType === "saul" && targetPlayerId) {
     await convertToMafiaAction(gameId, targetPlayerId, JSON.stringify({ via: "night" }));
   }
+  revalidateGame(gameId, game.event.slug);
+}
+
+const NIGHT_PHASE_LIST = ["night", "intro_night", "night_resolution"];
+
+async function reverseToday(gameId: string, dayNumber: number, actionType: string) {
+  await prisma.gameAction.updateMany({
+    where: { gameId, dayNumber, actionType, reversed: false, phase: { notIn: NIGHT_PHASE_LIST } },
+    data: { reversed: true },
+  });
+}
+
+function todayAction(
+  game: { currentDay: number; actions: { actionType: string; dayNumber: number; phase: string; targetPlayerId: string | null }[] },
+  actionType: string,
+) {
+  return [...game.actions]
+    .reverse()
+    .find(
+      (action) =>
+        action.actionType === actionType && action.dayNumber === game.currentDay && !NIGHT_PHASE_LIST.includes(action.phase),
+    );
+}
+
+/** The defendant who got the exit votes today, or nobody / a tie. */
+export async function recordExitVoteAction(gameId: string, targetPlayerId: string | null, tie = false) {
+  const { user, game } = await narratorGame(gameId);
+  const target = targetPlayerId ? game.players.find((player) => player.id === targetPlayerId && player.alive) : undefined;
+  if (targetPlayerId && !target) return { error: "not_found" };
+  await reverseToday(gameId, game.currentDay, "exitVote");
+  const result = target ? "out" : tie ? "tie" : "none";
+  await log(
+    gameId,
+    game.currentDay,
+    game.currentPhase,
+    user.id,
+    "exitVote",
+    target ? `رأی خروج: ${target.user.displayName}` : tie ? "رأی خروج مساوی شد" : "کسی رأی خروج کافی نیاورد",
+    target
+      ? `Exit vote: ${target.user.displayNameEn || target.user.displayName}`
+      : tie
+        ? "Exit vote tied"
+        : "Nobody got enough exit votes",
+    target?.id,
+    JSON.stringify({ result }),
+  );
+  revalidateGame(gameId, game.event.slug);
+}
+
+/** The Mayor's one coupon: cancel today's vote, or send one player out. */
+export async function recordMayorAction(gameId: string, choice: "cancel" | "force", targetPlayerId?: string) {
+  const { user, game } = await narratorGame(gameId);
+  if (!game.players.some((player) => player.roleKey === "mayor" && player.alive)) return { error: "role_out" };
+  const usedBefore = game.actions.some(
+    (action) => (action.actionType === "mayorCoupon" || action.actionType === "mayorVeto") && action.dayNumber !== game.currentDay,
+  );
+  if (usedBefore) return { error: "used" };
+  let target: (typeof game.players)[number] | undefined;
+  if (choice === "force") {
+    target = game.players.find((player) => player.id === targetPlayerId && player.alive);
+    if (!target) return { error: "not_found" };
+  } else {
+    const voteId = todayAction(game, "exitVote")?.targetPlayerId;
+    target = voteId ? game.players.find((player) => player.id === voteId) : undefined;
+  }
+  await reverseToday(gameId, game.currentDay, "mayorCoupon");
+  const fa = target?.user.displayName ?? "";
+  const en = target ? target.user.displayNameEn || target.user.displayName : "";
+  await log(
+    gameId,
+    game.currentDay,
+    game.currentPhase,
+    user.id,
+    "mayorCoupon",
+    choice === "force"
+      ? `شهردار ${fa} را بیرون فرستاد`
+      : target
+        ? `شهردار رأی‌گیری را باطل کرد؛ ${fa} ماند`
+        : "شهردار رأی‌گیری را باطل کرد",
+    choice === "force" ? `Mayor sent ${en} out` : target ? `Mayor cancelled the vote; ${en} stays` : "Mayor cancelled the vote",
+    target?.id,
+    JSON.stringify({ choice }),
+  );
+  revalidateGame(gameId, game.event.slug);
+}
+
+const DAY_CHOICES = new Set(["exitVote", "mayorCoupon", "shown"]);
+
+export async function clearDayChoiceAction(gameId: string, actionType: string) {
+  const { game } = await narratorGame(gameId);
+  if (!DAY_CHOICES.has(actionType)) return { error: "type" };
+  await reverseToday(gameId, game.currentDay, actionType);
+  revalidateGame(gameId, game.event.slug);
+}
+
+/** Jack is voted out but shown instead: he stays and his curse never moves again. */
+export async function showJackAction(gameId: string) {
+  const { user, game } = await narratorGame(gameId);
+  const jack = game.players.find((player) => player.roleKey === "jack" && player.alive);
+  if (!jack) return { error: "role_out" };
+  if (game.actions.some((action) => action.actionType === "shown" && action.targetPlayerId === jack.id)) {
+    return { error: "frozen" };
+  }
+  const curse = activeJackCurse(game.actions);
+  const cursed = curse ? game.players.find((player) => player.id === curse.playerId) : undefined;
+  const jackFa = jack.user.displayName;
+  const jackEn = jack.user.displayNameEn || jack.user.displayName;
+  await log(
+    gameId,
+    game.currentDay,
+    game.currentPhase,
+    user.id,
+    "shown",
+    cursed
+      ? `جک (${jackFa}) شو شد و در بازی ماند. طلسمش از این به بعد روی ${cursed.user.displayName} ثابت است.`
+      : `جک (${jackFa}) شو شد و در بازی ماند.`,
+    cursed
+      ? `Jack (${jackEn}) was shown and stays. His curse stays on ${cursed.user.displayNameEn || cursed.user.displayName} from now on.`
+      : `Jack (${jackEn}) was shown and stays.`,
+    jack.id,
+    JSON.stringify({ cursedId: cursed?.id ?? null }),
+  );
   revalidateGame(gameId, game.event.slug);
 }
 
@@ -711,7 +867,14 @@ export async function recordLeonShotAction(gameId: string, targetPlayerId: strin
   const target = game.players.find((player) => player.id === targetPlayerId && player.alive);
   if (!leon || !target) return { error: "not_found" };
   const targetName = target.user.displayNameEn || target.user.displayName;
-  return recordStageAction(gameId, "leon", `Leon shot → ${targetName}`, target.id);
+  return recordStageAction(
+    gameId,
+    "leon",
+    `Leon shot → ${targetName}`,
+    target.id,
+    undefined,
+    `شلیک لئون ← ${target.user.displayName}`,
+  );
 }
 
 export async function recordGunnerShotAction(gameId: string, holderId: string, targetPlayerId: string) {
@@ -926,17 +1089,56 @@ export async function revealMyRoleAction(gameId: string) {
   revalidatePath(`/games/${gameId}/role`);
 }
 
+const FACTION_FA: Record<string, string> = { citizen: "شهروند", mafia: "مافیا", independent: "مستقل" };
+
+/** Records the winner and closes the game. On a closed game it only changes the winner. */
 export async function endGameAction(gameId: string, winningFaction: string) {
   const { user, game } = await narratorGame(gameId);
-  if (game.status === "finished" && !user.isAdmin) return { error: "closed" };
   if (winningFaction !== "citizen" && winningFaction !== "mafia" && winningFaction !== "independent") {
     return { error: "faction" };
   }
+  const closing = game.status !== "finished";
   await prisma.game.update({
     where: { id: gameId },
-    data: { winningFaction },
+    data: closing
+      ? { winningFaction, status: "finished", currentPhase: "game_over", finishedAt: game.finishedAt ?? new Date() }
+      : { winningFaction },
   });
-  await log(gameId, game.currentDay, game.currentPhase, user.id, "end", `برنده: ${winningFaction}`, `Winner: ${winningFaction}`);
+  if (closing) await prisma.event.update({ where: { id: game.eventId }, data: { status: "finished" } });
+  await log(
+    gameId,
+    game.currentDay,
+    closing ? "game_over" : game.currentPhase,
+    user.id,
+    "end",
+    `برنده: ${FACTION_FA[winningFaction]}`,
+    `Winner: ${winningFaction}`,
+    undefined,
+    closing ? JSON.stringify({ phase: game.currentPhase, nightStep: game.nightStep }) : "{}",
+  );
+  revalidateGame(gameId, game.event.slug);
+}
+
+/** Undo an ended game: clears the winner and returns to the stage where it was ended. */
+export async function reopenGameAction(gameId: string) {
+  const { user, game } = await narratorGame(gameId);
+  if (game.status !== "finished") return;
+  const closedAt = [...game.actions].reverse().find((action) => action.actionType === "end" && action.phase === "game_over");
+  let phase = "day_discussion";
+  let nightStep = 0;
+  try {
+    const meta = JSON.parse(closedAt?.metadata || "{}") as { phase?: string; nightStep?: number };
+    if (meta.phase && meta.phase !== "game_over" && meta.phase !== "lobby") phase = meta.phase;
+    if (typeof meta.nightStep === "number") nightStep = meta.nightStep;
+  } catch {
+    // keep the day default
+  }
+  await prisma.game.update({
+    where: { id: gameId },
+    data: { status: "in_progress", winningFaction: null, finishedAt: null, currentPhase: phase, nightStep },
+  });
+  await prisma.event.update({ where: { id: game.eventId }, data: { status: "in_progress" } });
+  await log(gameId, game.currentDay, phase, user.id, "reopen", "بازی دوباره باز شد", "Game reopened");
   revalidateGame(gameId, game.event.slug);
 }
 

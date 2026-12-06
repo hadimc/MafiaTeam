@@ -4,7 +4,8 @@ import Link from "next/link";
 import { Suspense, useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLang } from "@/lib/lang";
-import { BrandMark, Button, Panel, PasswordField, fieldClass } from "@/components/ui";
+import { BrandMark, Button, Field, Note, PasswordField, fieldClass } from "@/components/ui";
+import { AuthLangSwitch } from "@/components/AuthLangSwitch";
 import { loginAction } from "@/server/actions/auth";
 
 export default function LoginPage() {
@@ -21,36 +22,38 @@ function LoginForm() {
   const next = useSearchParams().get("next") ?? "";
 
   return (
-    <div className="flex flex-1 flex-col justify-center gap-8 py-6">
-      <div className="text-center">
-        <BrandMark className="mx-auto mb-5 h-16 w-16" />
-        <p className="text-[11px] uppercase tracking-[0.28em] text-gold">Tonight’s table</p>
-        <h1 className="display mt-2 text-4xl font-semibold text-ink">{t("appName")}</h1>
-        <p className="mt-2 text-sm text-muted">{t("tagline")}</p>
-      </div>
+    <div className="flex flex-1 flex-col gap-6 py-4">
+      <AuthLangSwitch />
+      <div className="flex flex-1 flex-col justify-center gap-8">
+        <div className="text-center">
+          <BrandMark className="mx-auto mb-5 h-16 w-16" />
+          <h1 className="text-3xl font-bold text-ink">{t("appName")}</h1>
+          <p className="mt-2 text-[15px] text-muted">{t("tagline")}</p>
+        </div>
 
-      <form action={action}>
-        <Panel className="space-y-3">
+        <form action={action} className="space-y-4">
           {next ? <input type="hidden" name="next" value={next} /> : null}
-          <label className="block text-xs uppercase tracking-[0.16em] text-muted">{t("emailOrUsername")}</label>
-          <input name="username" autoComplete="username" className={fieldClass} />
-          <label className="block text-xs uppercase tracking-[0.16em] text-muted">{t("password")}</label>
-          <PasswordField name="password" autoComplete="current-password" />
+          <Field label={t("emailOrUsername")}>
+            <input id="username" name="username" dir="ltr" autoComplete="username" className={fieldClass} />
+          </Field>
+          <Field label={t("password")}>
+            <PasswordField name="password" autoComplete="current-password" />
+          </Field>
           {state?.error === "disabled" ? (
-            <p className="text-sm text-mafia">{t("accountDisabled")}</p>
+            <Note tone="danger">{t("accountDisabled")}</Note>
           ) : state?.error ? (
-            <p className="text-sm text-mafia">{t("invalidLogin")}</p>
+            <Note tone="danger">{t("invalidLogin")}</Note>
           ) : null}
-          <Button type="submit" disabled={pending} className="mt-2">
+          <Button type="submit" size="lg" disabled={pending}>
             {t("login")}
           </Button>
-          <p className="pt-1 text-center text-sm">
-            <Link href="/forgot" className="text-gold">
+          <p className="text-center text-[15px]">
+            <Link href="/forgot" className="font-semibold text-accent">
               {t("forgotPassword")}
             </Link>
           </p>
-        </Panel>
-      </form>
+        </form>
+      </div>
     </div>
   );
 }

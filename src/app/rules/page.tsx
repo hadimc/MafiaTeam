@@ -1,20 +1,23 @@
+import { cookies } from "next/headers";
 import { requireUser } from "@/lib/auth";
 import { listRules } from "@/lib/queries";
-import { Panel } from "@/components/ui";
+import { LANG_COOKIE, readLangCookie, t } from "@/lib/i18n";
+import { PageHeader, Panel } from "@/components/ui";
 
 export default async function Page() {
   await requireUser();
-  const rules = await listRules();
+  const [rules, store] = await Promise.all([listRules(), cookies()]);
+  const lang = readLangCookie(store.get(LANG_COOKIE)?.value);
+  const fa = lang === "fa";
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <header>
-        <p className="text-[11px] uppercase tracking-[0.22em] text-gold">How we play</p>
-        <h1 className="display mt-1 text-3xl font-semibold">House rules</h1>
-      </header>
+      <PageHeader title={t("houseRules", lang)} sub={t("houseRulesSub", lang)} backHref="/profile" />
       {rules.map((rule) => (
-        <Panel key={rule.id} className="space-y-2">
-          <h2 className="display text-lg font-semibold">{rule.titleEn}</h2>
-          <p className="whitespace-pre-wrap text-sm leading-6 text-muted">{rule.bodyEn}</p>
+        <Panel key={rule.id} className="space-y-1.5">
+          <h2 className="text-[17px] font-bold">{fa ? rule.title || rule.titleEn : rule.titleEn || rule.title}</h2>
+          <p className="whitespace-pre-wrap text-[15px] leading-7 text-muted">
+            {fa ? rule.body || rule.bodyEn : rule.bodyEn || rule.body}
+          </p>
         </Panel>
       ))}
     </div>

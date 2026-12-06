@@ -130,15 +130,15 @@ const NIGHT_TASKS: StageTask[] = [
     key: "town",
     nameEn: "Citizen",
     nameFa: "عملیات شهر",
-    summaryEn: "Say the town lines for roles in this scenario. Record Watson’s save, Leon’s shot, and Kane’s coupon. Do not record the Detective inquiry.",
-    notesEn: "Night 1+. Skip roles that were never in the scenario. If a dealt role is out but not publicly known, still say the line. Watson may self-save once. Kane has one coupon: citizen does nothing, Mafia means Kane leaves the next night. Removals wait until you go to the next day.",
+    summaryEn: "Say the town lines for roles in this scenario. Record Watson’s save, Leon’s shot, and who Kane sat with. Do not record the Detective inquiry.",
+    notesEn: "Night 1+. Skip roles that were never in the scenario. If a dealt role is out but not publicly known, still say the line. Watson may self-save once. Kane sits with one player once: citizen does nothing, Mafia means Kane leaves the next night. Removals wait until you go to the next day.",
   },
   {
     key: "nightEnd",
     nameEn: "Night Result",
     nameFa: "نتیجه شب",
     summaryEn: "Check who would leave or return, and why, before you go to the next day.",
-    notesEn: "Narrator only. Confirm the picks match these reasons. Next applies the result to the seats.",
+    notesEn: "Moderator only. Confirm the picks match these reasons. Next applies the result to the seats.",
   },
 ];
 
@@ -167,7 +167,11 @@ export function nightLine(
 ): NightLine {
   if (!scenarioKeys.has(roleKey)) return "skip";
   const holders = players.filter((player) => player.roleKey === roleKey);
-  if (holders.some((player) => player.alive)) return "record";
+  const living = holders.filter((player) => player.alive);
+  if (living.length) {
+    if (roleKey === "jack" && living.every((player) => publicIds.has(player.id))) return "skip";
+    return "record";
+  }
   if (holders.length > 0 && holders.every((player) => player.faction === "independent")) return "skip";
   if (holders.length > 0 && holders.every((player) => publicIds.has(player.id))) return "skip";
   return "cover";
@@ -660,7 +664,7 @@ export function resolveNight(
     matador: "Matador is out. That block does not apply.",
     watson: "Watson is out. That save does not apply.",
     leon: "Leon is out. That shot does not apply.",
-    kane: "Kane is out. That coupon does not apply.",
+    kane: "Kane is out. Sitting with that player does not apply.",
     constantine: "Constantine is out. Nobody returns.",
     zodiac: "Zodiac is out. That shot does not apply.",
   };
@@ -701,8 +705,8 @@ export function resolveNight(
   pushDisableNote(
     "kane",
     Boolean(picks.get("kane")),
-    "Matador blocked Kane. That coupon does not apply.",
-    "Handcuffs disabled Kane. That coupon does not apply.",
+    "Matador blocked Kane. Sitting with that player does not apply.",
+    "Handcuffs disabled Kane. Sitting with that player does not apply.",
   );
   pushDisableNote(
     "constantine",
@@ -734,19 +738,6 @@ export function resolveNight(
     "Matador blocked Matador. That block does not apply.",
     "Handcuffs disabled Matador. That block does not apply.",
   );
-  for (const hit of disables) {
-    const mentioned =
-      hit.source === "handcuffs"
-        ? notes.some((note) => /handcuffs disabled/i.test(note))
-        : notes.some((note) => /matador blocked|matador disabled/i.test(note));
-    if (!mentioned) {
-      notes.push(
-        hit.source === "handcuffs"
-          ? "Handcuffs disabled that player. They cannot act tonight."
-          : "Matador disabled that player. They cannot act tonight.",
-      );
-    }
-  }
 
   if (mafiaShotId) {
     const target = byId.get(mafiaShotId);
@@ -845,9 +836,9 @@ export function resolveNight(
     const target = byId.get(kaneTargetId);
     if (target?.faction === "mafia") {
       kaneMafiaMarkId = target.id;
-      notes.push("Kane coupon used on Mafia. Kane leaves the following night.");
+      notes.push("Kane sat with Mafia. Kane leaves the following night.");
     } else if (target) {
-      notes.push("Kane coupon used. Target is not Mafia. Nothing happens.");
+      notes.push("Kane sat with someone who is not Mafia. Nothing happens.");
     }
   }
 

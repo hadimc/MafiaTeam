@@ -26,6 +26,7 @@ export type LinkResult = {
 export async function inviteUserAction(formData: FormData): Promise<LinkResult> {
   await requireAdmin();
   const displayName = String(formData.get("displayName") ?? "").trim();
+  const displayNameEn = String(formData.get("displayNameEn") ?? "").trim() || displayName;
   const email = emailOf(String(formData.get("email") ?? ""));
   const isAdmin = String(formData.get("isAdmin") ?? "") === "on";
   if (!displayName || !isEmail(email)) return { error: "invalid" };
@@ -38,7 +39,7 @@ export async function inviteUserAction(formData: FormData): Promise<LinkResult> 
       username: await uniqueUsername(email.split("@")[0] ?? displayName),
       email,
       displayName,
-      displayNameEn: displayName,
+      displayNameEn,
       isAdmin,
       enabled: true,
     },
@@ -58,6 +59,7 @@ export async function inviteUserAction(formData: FormData): Promise<LinkResult> 
 export async function updateUserAction(userId: string, formData: FormData): Promise<{ error?: string } | void> {
   const admin = await requireAdmin();
   const displayName = String(formData.get("displayName") ?? "").trim();
+  const displayNameEn = String(formData.get("displayNameEn") ?? "").trim() || displayName;
   const email = emailOf(String(formData.get("email") ?? ""));
   const password = String(formData.get("password") ?? "");
   const isAdmin = String(formData.get("isAdmin") ?? "") === "on";
@@ -79,7 +81,7 @@ export async function updateUserAction(userId: string, formData: FormData): Prom
     where: { id: userId },
     data: {
       displayName,
-      displayNameEn: displayName,
+      displayNameEn,
       email,
       isAdmin,
       ...(password.length >= 8 ? { passwordHash: bcrypt.hashSync(password, 10) } : {}),
@@ -148,10 +150,11 @@ export async function updateMyProfileAction(formData: FormData): Promise<{ error
   const user = await requireUser();
   const displayName = String(formData.get("displayName") ?? "").trim();
   if (!displayName) return { error: "invalid" };
+  const displayNameEn = String(formData.get("displayNameEn") ?? "").trim() || displayName;
 
   await prisma.user.update({
     where: { id: user.id },
-    data: { displayName, displayNameEn: displayName },
+    data: { displayName, displayNameEn },
   });
   revalidatePath("/profile");
   revalidatePath("/dashboard");

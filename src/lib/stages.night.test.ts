@@ -226,6 +226,12 @@ test("night line skips an independent once they are out", () => {
   assert.equal(nightLine("jack", scenario, [deadJack], new Set()), "skip");
 });
 
+test("a shown Jack is not woken: the curse stays where it is", () => {
+  const scenario = new Set(["jack"]);
+  assert.equal(nightLine("jack", scenario, [jack], new Set()), "record");
+  assert.equal(nightLine("jack", scenario, [jack], new Set([jack.id])), "skip");
+});
+
 test("Face-off stays on the night it happened and is hidden later", () => {
   const line = () => "skip" as const;
   const keys = (n: number, usedOn: number | null) =>

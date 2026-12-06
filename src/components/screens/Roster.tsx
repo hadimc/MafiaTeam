@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
-import { useLang, enName } from "@/lib/lang";
-import { Button, Panel, SeatAvatar, fieldClass } from "@/components/ui";
+import { useLang } from "@/lib/lang";
+import { Button, Icon, SeatAvatar, fieldClass } from "@/components/ui";
 import { addPlayerToEventAction } from "@/server/actions/events";
 
 type Person = { displayName: string; displayNameEn: string };
@@ -19,7 +18,6 @@ export function Roster({
   title,
   people,
   me,
-  name,
   seat,
   canSwitch,
   onSwitch,
@@ -28,52 +26,75 @@ export function Roster({
   title: string;
   people: { userId: string; user: Person }[];
   me: string;
-  name: (person: Person) => string;
   seat: "narrator" | "player";
   canSwitch: boolean;
   onSwitch: () => void;
   onRemove?: (userId: string) => void;
 }) {
-  const { t } = useLang();
+  const { t, name } = useLang();
+  const [confirm, setConfirm] = useState<string | null>(null);
   return (
-    <Panel>
-      <h2 className="mb-3 text-sm text-muted">{title}</h2>
-      {people.length === 0 ? <p className="text-sm text-muted">—</p> : null}
-      <ol className="space-y-2">
-        {people.map((reg, i) => (
-          <li key={reg.userId} className="flex items-center justify-between gap-3 rounded-2xl bg-bg-elev px-3 py-2.5">
-            <span className="flex min-w-0 items-center gap-3">
-              <SeatAvatar name={name(reg.user)} seat={i + 1} />
-              <span className="truncate">{name(reg.user)}</span>
-            </span>
-            <span className="flex shrink-0 items-center gap-2">
-              {reg.userId === me && canSwitch ? (
-                <button
-                  type="button"
-                  className="rounded-full bg-gold px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-black"
-                  onClick={onSwitch}
-                >
-                  {seat === "narrator" ? t("bePlayer") : t("beNarrator")}
-                </button>
+    <div className="space-y-2">
+      <p className="px-1 text-sm font-semibold text-muted">{title}</p>
+      {people.length === 0 ? (
+        <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-[15px] text-muted">{t("nobodyYet")}</p>
+      ) : (
+        <ol className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg-elev">
+          {people.map((reg, i) => (
+            <li key={reg.userId} className="flex min-h-14 items-center gap-3 px-3 py-2">
+              <SeatAvatar name={name(reg.user)} seat={seat === "player" ? i + 1 : undefined} size="sm" />
+              <span className="min-w-0 flex-1 truncate font-medium">
+                {name(reg.user)}
+                {reg.userId === me ? <span className="text-sm text-muted"> ({t("you")})</span> : null}
+              </span>
+              {confirm === reg.userId && onRemove ? (
+                <span className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirm(null);
+                      onRemove(reg.userId);
+                    }}
+                    className="min-h-9 rounded-xl bg-danger/15 px-3 text-sm font-semibold text-danger"
+                  >
+                    {t("removeFromEvent")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirm(null)}
+                    className="min-h-9 rounded-xl px-2 text-sm text-muted"
+                  >
+                    {t("cancel")}
+                  </button>
+                </span>
               ) : (
-                <span className="text-[11px] uppercase tracking-wide text-muted">
-                  {seat === "narrator" ? t("narrator") : t("asPlayer")}
+                <span className="flex shrink-0 items-center gap-1">
+                  {reg.userId === me && canSwitch ? (
+                    <button
+                      type="button"
+                      onClick={onSwitch}
+                      className="min-h-9 rounded-xl border border-line bg-raised px-3 text-sm font-semibold"
+                    >
+                      {seat === "narrator" ? t("bePlayer") : t("beNarrator")}
+                    </button>
+                  ) : null}
+                  {onRemove ? (
+                    <button
+                      type="button"
+                      onClick={() => setConfirm(reg.userId)}
+                      aria-label={t("removeFromEvent")}
+                      className="flex h-9 w-9 items-center justify-center rounded-xl text-muted active:bg-raised"
+                    >
+                      <Icon name="trash" className="h-5 w-5" />
+                    </button>
+                  ) : null}
                 </span>
               )}
-              {onRemove ? (
-                <button
-                  type="button"
-                  className="rounded-full border border-red/30 bg-red/15 px-3 py-1.5 text-[11px] font-semibold uppercase tracking-wide text-mafia"
-                  onClick={() => onRemove(reg.userId)}
-                >
-                  {t("removeFromEvent")}
-                </button>
-              ) : null}
-            </span>
-          </li>
-        ))}
-      </ol>
-    </Panel>
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 
@@ -86,7 +107,7 @@ export function AddPlayerForm({
   members: ClubMember[];
   registeredIds: string[];
 }) {
-  const { t } = useLang();
+  const { t, name } = useLang();
   const [userId, setUserId] = useState("");
   const taken = new Set(registeredIds);
   const available = members.filter((member) => !taken.has(member.id));
@@ -98,70 +119,35 @@ export function AddPlayerForm({
     setUserId("");
   }
 
+  if (available.length === 0) return <p className="px-1 text-sm text-muted">{t("everyoneHere")}</p>;
   return (
-    <Panel className="space-y-3">
-      <h2 className="text-sm text-muted">{t("addPlayer")}</h2>
-      {available.length === 0 ? (
-        <p className="text-sm text-muted">{t("everyoneHere")}</p>
-      ) : (
-        <>
-          <select
-            className={fieldClass}
-            value={selected}
-            onChange={(event) => setUserId(event.target.value)}
-          >
-            <option value="">{t("pickPlayer")}</option>
-            {available.map((member) => (
-              <option key={member.id} value={member.id}>
-                {enName(member)}
-              </option>
-            ))}
-          </select>
-          <Button onClick={() => void add()} disabled={!selected}>
-            {t("addPlayer")}
-          </Button>
-        </>
-      )}
-    </Panel>
+    <div className="flex gap-2">
+      <select className={`${fieldClass} flex-1`} value={selected} onChange={(event) => setUserId(event.target.value)}>
+        <option value="">{t("pickPlayer")}</option>
+        {available.map((member) => (
+          <option key={member.id} value={member.id}>
+            {name(member)}
+          </option>
+        ))}
+      </select>
+      <Button onClick={() => void add()} disabled={!selected} className="w-auto shrink-0 px-4">
+        <Icon name="plus" className="h-5 w-5" />
+        {t("add")}
+      </Button>
+    </div>
   );
 }
 
-export function RosterPeek({
-  href,
-  narrators,
-  players,
-}: {
-  href: string;
-  narrators: { userId: string; user: Person }[];
-  players: { userId: string; user: Person }[];
-}) {
-  const { t } = useLang();
-  const faces = [...narrators, ...players].slice(0, 5);
-  const extra = narrators.length + players.length - faces.length;
+export function AvatarStack({ people }: { people: { userId: string; user: Person }[] }) {
+  const { name } = useLang();
+  const faces = people.slice(0, 5);
   return (
-    <Link
-      href={href}
-      className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-card/80 px-4 py-3 active:scale-[0.98]"
-    >
-      <span className="flex min-w-0 items-center gap-3">
-        <span className="flex">
-          {faces.map((row, i) => (
-            <span key={row.userId} className={i === 0 ? "" : "-ml-2.5"}>
-              <SeatAvatar name={enName(row.user)} />
-            </span>
-          ))}
+    <span className="flex">
+      {faces.map((row, i) => (
+        <span key={row.userId} className={i === 0 ? "" : "-ms-2.5"}>
+          <SeatAvatar name={name(row.user)} size="sm" />
         </span>
-        <span className="min-w-0 text-start">
-          <span className="block truncate text-sm font-semibold">
-            {players.length} {t("players").toLowerCase()}
-          </span>
-          <span className="block truncate text-[11px] text-muted">
-            {narrators.length} {t("narrators").toLowerCase()}
-            {extra > 0 ? ` · +${extra}` : ""}
-          </span>
-        </span>
-      </span>
-      <span className="shrink-0 text-[11px] font-semibold uppercase tracking-wide text-gold">{t("seeAll")}</span>
-    </Link>
+      ))}
+    </span>
   );
 }

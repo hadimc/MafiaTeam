@@ -211,7 +211,7 @@ export const CATALOG_ROLES: CatalogRole[] = [
     description:
       "در شب‌های زوج (۲، ۴، ...) توسط گرداننده بیدار می‌شود و می‌تواند به یک بازیکن از هر ساید (شهروند یا مافیا) شلیک کرده و او را از بازی خارج کند. در برابر شلیک شب مافیا یا حرفه‌ای (لئون) نامیرا است. اگر به اشتباه به دکتر واتسون شلیک کند، قابلیتش خنثی و خودش از بازی خارج می‌شود. تنها با رأی روز یا گلوله جنگیِ گرفته‌شده از تفنگ‌دار از بازی خارج می‌شود.",
     descriptionEn:
-      "On even nights (2, 4, ...) the narrator wakes the Zodiac to shoot one player from either side, eliminating them. Immune to the Mafia’s night shot and Leon’s shot. Misfiring on Dr. Watson neutralizes the ability and kills the Zodiac instead. Can only be removed by a day vote or the Gunner’s real round.",
+      "On even nights (2, 4, ...) the moderator wakes the Zodiac to shoot one player from either side, eliminating them. Immune to the Mafia’s night shot and Leon’s shot. Misfiring on Dr. Watson neutralizes the ability and kills the Zodiac instead. Can only be removed by a day vote or the Gunner’s real round.",
   },
 ];
 

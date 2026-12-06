@@ -1,12 +1,23 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useLang, enName } from "@/lib/lang";
-import { Button, FactionPill, Panel, fieldClass } from "@/components/ui";
+import { useLang } from "@/lib/lang";
+import { formatWhen } from "@/lib/i18n";
+import {
+  Button,
+  Icon,
+  ListGroup,
+  ListRow,
+  Note,
+  PageHeader,
+  Panel,
+  Sheet,
+  StatusPill,
+} from "@/components/ui";
 import { RoleSteppers } from "@/components/RoleSteppers";
 import { RoleReveal } from "@/components/screens/RoleReveal";
-import { Roster, RosterPeek, AddPlayerForm, type ClubMember } from "@/components/screens/Roster";
+import { AddPlayerForm, AvatarStack, Roster, type ClubMember } from "@/components/screens/Roster";
 import { CopyLinkIcon, ShareJoinLink } from "@/components/CopyLink";
 import { displayScenarioName } from "@/lib/briefing";
 import type { SessionUser } from "@/lib/auth";
@@ -28,16 +39,7 @@ import {
 } from "@/server/actions/events";
 import { dealRolesAction, closeGameAction, endGameAction, resetGameAction } from "@/server/actions/games";
 import { pullEventAction } from "@/server/actions/live";
-import {
-  asFaction,
-  canDeal,
-  canReopenScenario,
-  eventLane,
-  factionLabel,
-  hasFinalizedScenario,
-  isJoinable,
-  isRosterOpen,
-} from "@/lib/stats";
+import { canDeal, eventLane, eventStatusKey, hasFinalizedScenario, isJoinable, isRosterOpen } from "@/lib/stats";
 
 type Person = { displayName: string; displayNameEn: string };
 
@@ -85,6 +87,7 @@ type EventPayload = {
       roleDescriptionEn: string;
       faction: string;
       alive: boolean;
+      revealedAt?: string | null;
       user: Person;
     }[];
   }[];
@@ -121,7 +124,7 @@ export function EventView({
   scenarios: ScenarioOption[];
   members?: ClubMember[];
 }) {
-  const { t } = useLang();
+  const { t, n, pick, lang } = useLang();
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [scenarioId, setScenarioId] = useState(event.scenarioId ?? "");
@@ -129,57 +132,60 @@ export function EventView({
   const [zodiac, setZodiac] = useState<ZodiacRules>(() =>
     zodiacRulesFromConfig(parseConfig(event.scenario?.configuration || "{}")),
   );
+  const [rolesOpen, setRolesOpen] = useState(false);
   const [cardOpen, setCardOpen] = useState(false);
-  const [warnReset, setWarnReset] = useState(false);
-  const [adminDanger, setAdminDanger] = useState<null | "end" | "reset">(null);
-  const shownCard = useRef<string | null>(null);
+  const [sheet, setSheet] = useState<null | "more" | "end" | "reset" | "reopen">(null);
+  const syncKey = `${event.scenarioId ?? ""}:${event.status}`;
+  const [synced, setSynced] = useState(syncKey);
+  if (synced !== syncKey) {
+    setSynced(syncKey);
+    setScenarioId(event.scenarioId ?? "");
+    setQty(qtyFrom(event.scenario ?? scenarios.find((s) => s.id === event.scenarioId)));
+    setZodiac(zodiacRulesFromConfig(parseConfig(event.scenario?.configuration || "{}")));
+  }
 
   const pull = useCallback((seen: string) => pullEventAction(event.id, seen), [event.id]);
   useLivePull(pull, eventLane(event.status) !== "past");
 
-  useEffect(() => {
-    setScenarioId(event.scenarioId ?? "");
-    setQty(qtyFrom(event.scenario ?? scenarios.find((s) => s.id === event.scenarioId)));
-    setZodiac(zodiacRulesFromConfig(parseConfig(event.scenario?.configuration || "{}")));
-    // Qty edits stay local until status or scenario changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [event.scenarioId, event.status]);
-
   const registered = event.registrations.some((r) => r.userId === user.id);
-  const amNarrator = event.narrators.some((n) => n.userId === user.id);
-  const canEditScenario = amNarrator || user.isAdmin;
+  const amNarrator = event.narrators.some((row) => row.userId === user.id);
+  const manage = amNarrator || user.isAdmin;
   const { narrators, players } = splitRoster(event.registrations, event);
   const game = event.games[0];
   const gameId = game?.id;
   const past = eventLane(event.status) === "past";
   const live = eventLane(event.status) === "live";
   const setup = !past && !live;
-  const joinable = isJoinable(event.status) || (narrators.length === 0 && setup && event.status !== "roles_assigned");
-  const rosterOpen = isRosterOpen(event.status) || (narrators.length === 0 && setup && event.status !== "roles_assigned");
+  const noNarrator = narrators.length === 0 && setup && event.status !== "roles_assigned";
+  const joinable = isJoinable(event.status) || noNarrator;
+  const rosterOpen = isRosterOpen(event.status) || noNarrator;
   const dealtCards = event.status === "roles_assigned" || live;
-  const winner = game?.winningFaction;
-  const winnerFaction = winner ? asFaction(winner) : undefined;
-  const name = (person: Person) => enName(person);
+  const winner = game?.winningFaction as "citizen" | "mafia" | "independent" | undefined | null;
   const dealt = playerCount(qty);
   const mine = game?.players.find((player) => player.userId === user.id);
   const catalog = scenarios.filter((s) => s.active);
   const matching = scenariosMatchingPlayerCount(catalog, players.length);
   const picker = matching.length ? matching : catalog;
+  const finalized = hasFinalizedScenario(event.status);
+  const scenarioLabel = event.scenario ? displayScenarioName(event.scenario, event.slug, lang, event) : "";
 
+  const hasCard = Boolean(mine);
   useEffect(() => {
-    if (mine && gameId && shownCard.current !== gameId) {
-      shownCard.current = gameId;
-      sessionStorage.setItem(`mafia-card-${gameId}`, "1");
+    if (!hasCard || !gameId) return;
+    const key = `mafia-card-${gameId}`;
+    if (sessionStorage.getItem(key)) return;
+    const frame = requestAnimationFrame(() => {
+      sessionStorage.setItem(key, "1");
       setCardOpen(true);
-    }
-    if (!mine) shownCard.current = null;
-  }, [mine, gameId]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [hasCard, gameId]);
 
   async function deal() {
     setError(null);
     const result = await dealRolesAction(event.id);
     if (result?.error === "count") {
-      setError(`${t("countMismatch")} (${result.actual}/${result.expected})`);
+      setError(`${t("countMismatch")} (${n(result.actual ?? 0)}/${n(result.expected ?? 0)})`);
       return;
     }
     if (result?.error === "max") setError(t("maxNarrators"));
@@ -188,9 +194,9 @@ export function EventView({
   }
 
   async function pickScenario(id: string) {
-    setScenarioId(id);
-    setQty(qtyFrom(scenarios.find((s) => s.id === id) ?? catalog.find((s) => s.id === id)));
     const picked = scenarios.find((s) => s.id === id) ?? catalog.find((s) => s.id === id);
+    setScenarioId(id);
+    setQty(qtyFrom(picked));
     setZodiac(zodiacRulesFromConfig(parseConfig(picked?.configuration || "{}")));
     setError(null);
     await selectScenarioAction(event.id, id);
@@ -200,7 +206,7 @@ export function EventView({
     setError(null);
     formData.set("scenarioId", scenarioId);
     const result = await finalizeScenarioAction(event.id, formData);
-    if (result?.error === "count") setError(`${t("seatedVsDealt")} (${result.actual}/${result.expected})`);
+    if (result?.error === "count") setError(`${t("seatedVsDealt")} (${n(result.actual ?? 0)}/${n(result.expected ?? 0)})`);
     else if (result?.error === "incomplete") setError(t("scenario"));
     else if (result?.error === "max") setError(t("maxNarrators"));
     router.refresh();
@@ -216,339 +222,336 @@ export function EventView({
 
   async function reopen() {
     setError(null);
-    setWarnReset(false);
+    setSheet(null);
     await reopenScenarioAction(event.id);
     router.refresh();
   }
 
-  const statusLabel = past
-    ? t("results")
-    : live
-      ? t("inPlay")
-      : event.status === "roles_assigned"
-        ? t("rolesDealt")
-        : event.status === "scenario_finalized"
-          ? t("scenarioFinalized")
-          : t("eventSetup");
+  const statusLabel = t(eventStatusKey(event.status));
+
+  const seenCount = game?.players.filter((player) => player.revealedAt).length ?? 0;
+  const location = pick(event.location, event.locationEn);
+  const showMore = user.isAdmin || amNarrator;
 
   return (
-    <div className="flex flex-1 flex-col gap-4">
-      <Button href="/dashboard" variant="ghost" className="w-auto self-start min-h-10 px-3 text-sm">
-        {t("back")}
-      </Button>
-
-      <header>
-        <p className="text-[11px] uppercase tracking-[0.22em] text-gold">
-          {statusLabel}
-        </p>
-        <h1 className="display mt-1 text-3xl font-semibold leading-tight">{event.titleEn || event.title}</h1>
-        <p className="mt-2 text-sm text-muted">
-          {event.locationEn || event.location} ·{" "}
-          {new Date(event.date).toLocaleString("en-US", {
-            weekday: "short",
-            month: "short",
-            day: "numeric",
-            hour: "numeric",
-            minute: "2-digit",
-          })}
-        </p>
-      </header>
-
-      {user.isAdmin && !past ? (
-        <Panel>
-          <ShareJoinLink slug={event.slug} />
-        </Panel>
-      ) : null}
-
-      {setup && joinable ? (
-        registered ? (
+    <div className="flex flex-1 flex-col gap-5">
+      <PageHeader
+        title={pick(event.title, event.titleEn)}
+        sub={
           <>
-            <div className="grid grid-cols-2 gap-2">
-              <Button onClick={() => leaveEventAction(event.id)} variant="ghost">
-                {t("leave")}
-              </Button>
-              <Button onClick={switchSeat}>{amNarrator ? t("bePlayer") : t("beNarrator")}</Button>
-            </div>
-            <p className="text-center text-[11px] text-muted">{t("maxNarrators")}</p>
+            {formatWhen(event.date, lang)}
+            {location ? ` · ${location}` : ""}
           </>
-        ) : (
-          <Button onClick={() => joinEventAction(event.id)}>{t("join")}</Button>
-        )
-      ) : !past ? (
-        <p className="text-center text-[11px] text-muted">
-          {registered ? t("seatsLocked") : t("closedJoin")}
-        </p>
+        }
+        backHref="/dashboard"
+        action={
+          showMore ? (
+            <button
+              type="button"
+              onClick={() => setSheet("more")}
+              aria-label={t("more")}
+              className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-raised"
+            >
+              <Icon name="more" className="h-5 w-5" />
+            </button>
+          ) : undefined
+        }
+      />
+      <div className="-mt-2 flex flex-wrap items-center gap-2">
+        <StatusPill tone={live ? "live" : past ? "muted" : "accent"}>{statusLabel}</StatusPill>
+        {amNarrator ? <StatusPill tone="muted">{t("youAreNarrator")}</StatusPill> : null}
+      </div>
+
+      {!amNarrator ? (
+        <PlayerPanel
+          registered={registered}
+          joinable={setup && joinable}
+          past={past}
+          hasRole={Boolean(mine)}
+          onShowRole={() => setCardOpen(true)}
+          onJoin={() => void joinEventAction(event.id)}
+          onLeave={() => void leaveEventAction(event.id)}
+          onNarrate={() => void switchSeat()}
+        />
       ) : null}
 
-      <Panel className="space-y-2 text-sm">
-        <Row
-          label={t("narrators")}
-          value={narrators.length ? narrators.map((n) => name(n.user)).join(", ") : "—"}
-        />
-        <Row
-          label={t("scenario")}
-          value={
-            event.scenario
-              ? displayScenarioName(event.scenario, event.slug, "en", event)
-              : "—"
-          }
-        />
-        <Row
-          label={t("status")}
-          value={statusLabel}
-        />
-        <Row
-          label={t("attendees")}
-          value={`${narrators.length} ${t("narrators").toLowerCase()} · ${players.length} ${t("players").toLowerCase()}`}
-        />
-        {winner ? (
-          <div className="flex items-center justify-between gap-3">
-            <span className="text-muted">{t("winner")}</span>
-            <span className="flex items-center gap-2 font-medium">
-              {winnerFaction ? <FactionPill faction={winnerFaction} /> : null}
-              {factionLabel(winner)}
-            </span>
-          </div>
-        ) : null}
-      </Panel>
-
-      {(hasFinalizedScenario(event.status) && event.scenario) || (past && game?.winningFaction) ? (
-        <div className="space-y-2">
-          {hasFinalizedScenario(event.status) && event.scenario ? (
-            <div className="flex gap-2">
-              <Button href={`/events/${event.slug}/briefing`} className="flex-1">
-                {t("scenarioDescription")}
-              </Button>
-              <CopyLinkIcon path={`/events/${event.slug}/briefing`} />
-            </div>
-          ) : null}
-          {past && game?.winningFaction ? (
-            <div className="flex gap-2">
-              <Button href={`/events/${event.slug}/results`} className="flex-1">
-                {t("resultOverview")}
-              </Button>
-              <CopyLinkIcon path={`/events/${event.slug}/results`} />
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      {user.isAdmin && game && (!amNarrator || past) ? (
-        adminDanger === "end" ? (
-          <Panel className="space-y-3">
-            <p className="text-sm text-muted">{past ? t("changeResultWarn") : t("gameOverWarn")}</p>
-            <Button
-              onClick={() => {
-                setAdminDanger(null);
-                void endGameAction(game.id, "citizen").then(() => router.refresh());
-              }}
-              variant="danger"
-            >
-              {t("townWins")}
-            </Button>
-            <Button
-              onClick={() => {
-                setAdminDanger(null);
-                void endGameAction(game.id, "mafia").then(() => router.refresh());
-              }}
-              variant="danger"
-            >
-              {t("mafiaWins")}
-            </Button>
-            <Button
-              onClick={() => {
-                setAdminDanger(null);
-                void endGameAction(game.id, "independent").then(() => router.refresh());
-              }}
-              variant="danger"
-            >
-              {t("independentWins")}
-            </Button>
-            <Button onClick={() => setAdminDanger(null)} variant="ghost">
-              {t("cancel")}
-            </Button>
-          </Panel>
-        ) : adminDanger === "reset" ? (
-          <Panel className="space-y-3">
-            <p className="text-sm text-muted">{t("resetGameWarn")}</p>
-            <Button onClick={() => resetGameAction(game.id)} variant="danger">
-              {t("yesResetGame")}
-            </Button>
-            <Button onClick={() => setAdminDanger(null)} variant="ghost">
-              {t("cancel")}
-            </Button>
-          </Panel>
-        ) : (
-          <div className="space-y-2">
-            {winner && !past ? (
-              <Button onClick={() => closeGameAction(game.id)}>{t("closeGame")}</Button>
-            ) : null}
-            <div className="grid grid-cols-2 gap-2">
-              <Button onClick={() => setAdminDanger("end")} variant="ghost">
-                {winner ? t("changeWinner") : t("gameOver")}
-              </Button>
-              <Button onClick={() => setAdminDanger("reset")} variant="ghost">
-                {t("resetGame")}
-              </Button>
-            </div>
-          </div>
-        )
-      ) : null}
-
-      {!past && (amNarrator || user.isAdmin) ? (
-        <>
-          <Roster
-            title={`${t("narrators")} · ${narrators.length}/${MAX_NARRATORS}`}
-            people={narrators}
-            me={user.id}
-            name={name}
-            seat="narrator"
-            canSwitch={rosterOpen && registered}
-            onSwitch={switchSeat}
-            onRemove={
-              user.isAdmin && rosterOpen
-                ? (userId) => void removePlayerFromEventAction(event.id, userId)
-                : undefined
-            }
-          />
-          <Roster
-            title={`${t("players")} · ${players.length}`}
-            people={players}
-            me={user.id}
-            name={name}
-            seat="player"
-            canSwitch={rosterOpen && registered}
-            onSwitch={switchSeat}
-            onRemove={
-              user.isAdmin && rosterOpen
-                ? (userId) => void removePlayerFromEventAction(event.id, userId)
-                : undefined
-            }
-          />
-          {user.isAdmin && rosterOpen ? (
-            <AddPlayerForm
-              eventId={event.id}
-              members={members}
-              registeredIds={event.registrations.map((row) => row.userId)}
+      {manage && !past ? (
+        <section className="space-y-3">
+          <SetupStep
+            index={1}
+            title={t("stepPlayers")}
+            done={players.length > 0 && narrators.length > 0 && !rosterOpen}
+            summary={`${n(players.length)} ${t("playersWord")} · ${n(narrators.length)} ${t("narrator")}`}
+            open={rosterOpen}
+          >
+            {narrators.length === 0 ? <Note tone="warn">{t("needNarrator")}</Note> : null}
+            <Roster
+              title={`${t("narrators")} · ${n(narrators.length)}/${n(MAX_NARRATORS)}`}
+              people={narrators}
+              me={user.id}
+              seat="narrator"
+              canSwitch={rosterOpen && registered}
+              onSwitch={switchSeat}
+              onRemove={user.isAdmin && rosterOpen ? (id) => void removePlayerFromEventAction(event.id, id) : undefined}
             />
-          ) : null}
-        </>
-      ) : !past ? (
-        <RosterPeek
-          href={`/events/${event.slug}/players`}
-          narrators={narrators}
-          players={players}
-        />
-      ) : null}
+            <Roster
+              title={`${t("players")} · ${n(players.length)}`}
+              people={players}
+              me={user.id}
+              seat="player"
+              canSwitch={rosterOpen && registered}
+              onSwitch={switchSeat}
+              onRemove={user.isAdmin && rosterOpen ? (id) => void removePlayerFromEventAction(event.id, id) : undefined}
+            />
+            {user.isAdmin && rosterOpen ? (
+              <AddPlayerForm eventId={event.id} members={members} registeredIds={event.registrations.map((row) => row.userId)} />
+            ) : null}
+            {user.isAdmin && rosterOpen ? <ShareJoinLink slug={event.slug} /> : null}
+            {amNarrator && rosterOpen ? (
+              <Button variant="quiet" size="sm" onClick={() => void leaveEventAction(event.id)}>
+                {t("cantCome")}
+              </Button>
+            ) : null}
+          </SetupStep>
 
-      {canEditScenario && setup && rosterOpen ? (
-        <form action={finalize}>
-          <Panel className="space-y-3">
-            <h2 className="display text-lg font-semibold">{t("scenarioSetup")}</h2>
-            <label className="text-sm text-muted">
-              {matching.length ? t("matchingScenarios") : t("noMatchScenarios")}
-            </label>
-            <select
-              className={fieldClass}
-              value={scenarioId}
-              onChange={(e) => pickScenario(e.target.value)}
-            >
-              <option value="" disabled>
-                —
-              </option>
-              {picker.map((scenario) => (
-                <option key={scenario.id} value={scenario.id}>
-                  {displayScenarioName(scenario, event.slug, "en", event)} · {scenario.supportedPlayerCount}{" "}
-                  {t("players").toLowerCase()}
-                </option>
-              ))}
-            </select>
-            {scenarioId ? (
-              <>
-                <p className="text-sm text-muted">{t("adjustRoles")}</p>
-                <RoleSteppers
-                  qty={qty}
-                  onChange={(key, next) =>
-                    setQty((current) => ({
-                      ...current,
-                      [key]: Math.min(maxQuantity(key), Math.max(0, next)),
-                    }))
-                  }
-                />
-                <ZodiacRulesFields qty={qty} value={zodiac} onChange={setZodiac} />
-                <p className={`text-center text-sm ${dealt === players.length ? "text-citizen" : "text-mafia"}`}>
-                  {dealt} {t("players").toLowerCase()} dealt · {players.length} seated
+          <SetupStep
+            index={2}
+            title={t("stepScenario")}
+            done={finalized}
+            summary={finalized ? `${scenarioLabel} · ${n(players.length)} ${t("playersWord")}` : t("stepScenarioHint")}
+            open={rosterOpen || canDeal(event.status)}
+          >
+            {rosterOpen ? (
+              <form action={finalize} className="space-y-3">
+                <p className="px-1 text-[15px] text-muted">
+                  {matching.length ? t("matchingScenarios") : t("noMatchScenarios")}
                 </p>
+                <div className="space-y-2">
+                  {picker.map((scenario) => {
+                    const selected = scenario.id === scenarioId;
+                    return (
+                      <button
+                        key={scenario.id}
+                        type="button"
+                        onClick={() => void pickScenario(scenario.id)}
+                        className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border px-4 py-3 text-start ${
+                          selected ? "border-accent bg-accent/10" : "border-line bg-bg-elev"
+                        }`}
+                      >
+                        <span
+                          className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 ${
+                            selected ? "border-accent bg-accent text-accent-ink" : "border-line"
+                          }`}
+                        >
+                          {selected ? <Icon name="check" className="h-4 w-4" /> : null}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block font-semibold">{displayScenarioName(scenario, event.slug, lang, event)}</span>
+                          <span className="block text-sm text-muted">
+                            {t("forPlayers")} {n(scenario.supportedPlayerCount)} {t("playersWord")}
+                          </span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {scenarioId ? (
+                  <>
+                    <div
+                      className={`flex items-center justify-between gap-3 rounded-2xl px-4 py-3 ${
+                        dealt === players.length ? "bg-citizen/10 text-citizen" : "bg-warn/10 text-warn"
+                      }`}
+                    >
+                      <span className="text-[15px] font-semibold">
+                        {n(dealt)} {t("rolesWord")} · {n(players.length)} {t("playersWord")}
+                      </span>
+                      <Icon name={dealt === players.length ? "check" : "x"} className="h-5 w-5" />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setRolesOpen((open) => !open)}
+                      className="flex w-full items-center justify-between rounded-2xl border border-line px-4 py-3 text-[15px] font-semibold"
+                    >
+                      {t("adjustRoles")}
+                      <Icon name="chevron" className={`h-5 w-5 transition ${rolesOpen ? "rotate-90" : "rtl:-scale-x-100"}`} />
+                    </button>
+                    <div hidden={!rolesOpen}>
+                      <RoleSteppers
+                        qty={qty}
+                        onChange={(key, next) =>
+                          setQty((current) => ({ ...current, [key]: Math.min(maxQuantity(key), Math.max(0, next)) }))
+                        }
+                      />
+                    </div>
+                    <ZodiacRulesFields qty={qty} value={zodiac} onChange={setZodiac} />
+                  </>
+                ) : null}
+                {error ? <Note tone="danger">{error}</Note> : null}
+                <Button
+                  type="submit"
+                  size="lg"
+                  disabled={!scenarioId || dealt !== players.length || narrators.length < 1}
+                >
+                  {t("finalizeScenario")}
+                </Button>
+              </form>
+            ) : canDeal(event.status) ? (
+              <>
+                <ZodiacRulesFields
+                  qty={qty}
+                  value={zodiac}
+                  onChange={(next) => {
+                    setZodiac(next);
+                    const data = new FormData();
+                    data.set("zodiacMortality", next.mortality);
+                    data.set("zodiacShootNights", next.shootNights);
+                    data.set("zodiacCursedRole", next.cursedRole ?? "");
+                    void setZodiacRulesAction(event.id, data);
+                  }}
+                />
+                <Button variant="quiet" size="sm" onClick={() => void reopen()}>
+                  {t("changeScenario")}
+                </Button>
               </>
             ) : null}
-            {error ? <p className="text-sm text-mafia">{error}</p> : null}
-            <Button type="submit" disabled={!scenarioId || dealt !== players.length || narrators.length < 1}>
-              {t("finalizeScenario")}
-            </Button>
-          </Panel>
-        </form>
-      ) : null}
+          </SetupStep>
 
-      {canEditScenario && canDeal(event.status) ? (
-        <Panel className="space-y-3">
-          <h2 className="display text-lg font-semibold">{t("scenarioFinalized")}</h2>
-          <p className="text-sm text-muted">
-            {event.scenario
-              ? `${displayScenarioName(event.scenario, event.slug, "en", event)} · ${players.length} ${t("players").toLowerCase()}`
-              : `${players.length} ${t("players").toLowerCase()}`}
-          </p>
-          <ZodiacRulesFields
-            qty={qty}
-            value={zodiac}
-            onChange={(next) => {
-              setZodiac(next);
-              const data = new FormData();
-              data.set("zodiacMortality", next.mortality);
-              data.set("zodiacShootNights", next.shootNights);
-              data.set("zodiacCursedRole", next.cursedRole ?? "");
-              void setZodiacRulesAction(event.id, data);
-            }}
-          />
-          {error ? <p className="text-sm text-mafia">{error}</p> : null}
-          <Button onClick={deal}>{t("dealRoles")}</Button>
-          <Button onClick={reopen} variant="ghost">
-            {t("reopenScenario")}
-          </Button>
-        </Panel>
-      ) : null}
-
-      {canEditScenario && canReopenScenario(event.status) && !canDeal(event.status) ? (
-        dealtCards && warnReset ? (
-          <Panel className="space-y-3">
-            <p className="text-sm text-muted">{t("resetGameWarn")}</p>
-            <Button onClick={reopen} variant="danger">
-              {t("yesResetGame")}
-            </Button>
-            <Button onClick={() => setWarnReset(false)} variant="ghost">
-              {t("cancel")}
-            </Button>
-          </Panel>
-        ) : (
-          <Button
-            onClick={dealtCards ? () => setWarnReset(true) : reopen}
-            variant="ghost"
+          <SetupStep
+            index={3}
+            title={t("stepDeal")}
+            done={dealtCards}
+            summary={
+              dealtCards && game
+                ? `${n(seenCount)} ${t("of")} ${n(game.players.length)} ${t("sawTheirRole")}`
+                : canDeal(event.status)
+                  ? t("stepDealReady")
+                  : t("stepDealHint")
+            }
+            open={canDeal(event.status) || dealtCards}
           >
-            {dealtCards ? t("resetGame") : t("reopenScenario")}
+            {canDeal(event.status) ? (
+              <>
+                {error ? <Note tone="danger">{error}</Note> : null}
+                <Button size="lg" onClick={() => void deal()}>
+                  <Icon name="cards" className="h-5 w-5" />
+                  {t("dealRoles")}
+                </Button>
+              </>
+            ) : null}
+            {dealtCards && game ? (
+              <>
+                {!live && seenCount < game.players.length ? (
+                  <p className="px-1 text-[15px] text-muted">
+                    {t("notSeenYet")}:{" "}
+                    {game.players
+                      .filter((player) => !player.revealedAt)
+                      .map((player) => pick(player.user.displayName, player.user.displayNameEn))
+                      .join("، ")}
+                  </p>
+                ) : null}
+                {amNarrator || user.isAdmin ? (
+                  <Button size="lg" href={`/games/${game.id}/narrator`}>
+                    <Icon name="play" className="h-5 w-5" />
+                    {live ? t("continueNarrating") : t("startGame")}
+                  </Button>
+                ) : null}
+              </>
+            ) : null}
+          </SetupStep>
+        </section>
+      ) : null}
+
+      <ListGroup>
+        {finalized && event.scenario ? (
+          <div className="flex items-center">
+            <ListRow href={`/events/${event.slug}/briefing`} icon="book" label={t("scenarioDescription")} hint={scenarioLabel} />
+            <CopyLinkIcon path={`/events/${event.slug}/briefing`} />
+          </div>
+        ) : null}
+        {past && winner ? (
+          <div className="flex items-center">
+            <ListRow href={`/events/${event.slug}/results`} icon="trophy" label={t("resultOverview")} hint={`${t("winner")}: ${t(winner)}`} />
+            <CopyLinkIcon path={`/events/${event.slug}/results`} />
+          </div>
+        ) : null}
+        <ListRow
+          href={`/events/${event.slug}/players`}
+          icon="seats"
+          label={t("playerList")}
+          hint={`${n(players.length)} ${t("playersWord")} · ${n(narrators.length)} ${t("narrator")}`}
+          trailing={<AvatarStack people={[...narrators, ...players]} />}
+        />
+      </ListGroup>
+
+      <Sheet open={sheet === "more"} onClose={() => setSheet(null)} title={t("more")}>
+        <div className="space-y-3 pb-3">
+          {user.isAdmin && !past ? <ShareJoinLink slug={event.slug} /> : null}
+          <ListGroup>
+            {user.isAdmin && !amNarrator && gameId && dealtCards ? (
+              <ListRow href={`/games/${gameId}/narrator`} icon="play" label={t("openNarratorScreen")} />
+            ) : null}
+            {manage && canDeal(event.status) ? (
+              <ListRow icon="undo" label={t("changeScenario")} onClick={() => void reopen()} />
+            ) : null}
+            {manage && dealtCards && !past ? (
+              <ListRow icon="undo" label={t("backToSetup")} hint={t("backToSetupHint")} onClick={() => setSheet("reopen")} />
+            ) : null}
+            {user.isAdmin && game && winner && !past ? (
+              <ListRow icon="flag" label={t("closeGame")} onClick={() => void closeGameAction(game.id)} />
+            ) : null}
+            {user.isAdmin && game && (!amNarrator || past) ? (
+              <ListRow icon="flag" label={winner ? t("changeWinner") : t("endGame")} onClick={() => setSheet("end")} />
+            ) : null}
+            {user.isAdmin && game ? (
+              <ListRow icon="reset" tone="danger" label={t("resetGame")} onClick={() => setSheet("reset")} />
+            ) : null}
+            <ListRow href="/dashboard" icon="home" label={t("backHome")} />
+          </ListGroup>
+        </div>
+      </Sheet>
+
+      <Sheet open={sheet === "end"} onClose={() => setSheet(null)} title={t("whoWon")}>
+        <p className="mb-3 px-1 text-[15px] text-muted">{past ? t("changeResultWarn") : t("gameOverWarn")}</p>
+        <div className="space-y-2 pb-3">
+          {(["citizen", "mafia", "independent"] as const).map((faction) => (
+            <Button
+              key={faction}
+              size="lg"
+              variant="secondary"
+              className={faction === "citizen" ? "text-citizen" : faction === "mafia" ? "text-mafia" : "text-indie"}
+              onClick={() => {
+                setSheet(null);
+                if (game) void endGameAction(game.id, faction).then(() => router.refresh());
+              }}
+            >
+              {t(faction === "citizen" ? "townWins" : faction === "mafia" ? "mafiaWins" : "independentWins")}
+            </Button>
+          ))}
+          <Button variant="quiet" onClick={() => setSheet(null)}>
+            {t("cancel")}
           </Button>
-        )
-      ) : null}
+        </div>
+      </Sheet>
 
-      {mine && !amNarrator && !cardOpen ? (
-        <Button onClick={() => setCardOpen(true)}>{t("roleReady")}</Button>
-      ) : null}
+      <Sheet open={sheet === "reset" || sheet === "reopen"} onClose={() => setSheet(null)} title={sheet === "reset" ? t("resetGame") : t("backToSetup")}>
+        <p className="mb-4 px-1 text-[15px] leading-7">{t("resetGameWarn")}</p>
+        <div className="space-y-2 pb-3">
+          <Button
+            variant="danger"
+            size="lg"
+            onClick={() => (sheet === "reset" && game ? void resetGameAction(game.id) : void reopen())}
+          >
+            {t("yesResetGame")}
+          </Button>
+          <Button variant="quiet" onClick={() => setSheet(null)}>
+            {t("cancel")}
+          </Button>
+        </div>
+      </Sheet>
 
-      {(amNarrator || user.isAdmin) && gameId && (live || event.status === "roles_assigned") ? (
-        <Button href={`/games/${gameId}/narrator`}>{t("asNarrator")}</Button>
-      ) : null}
-
-      {mine && !amNarrator && cardOpen ? (
+      {mine && cardOpen && gameId ? (
         <RoleReveal
-          gameId={gameId!}
+          gameId={gameId}
           roleKey={mine.roleKey}
           roleName={mine.roleName}
           roleNameEn={mine.roleNameEn}
@@ -563,11 +566,98 @@ export function EventView({
   );
 }
 
-function Row({ label, value }: { label: string; value: string }) {
+function PlayerPanel({
+  registered,
+  joinable,
+  past,
+  hasRole,
+  onShowRole,
+  onJoin,
+  onLeave,
+  onNarrate,
+}: {
+  registered: boolean;
+  joinable: boolean;
+  past: boolean;
+  hasRole: boolean;
+  onShowRole: () => void;
+  onJoin: () => void;
+  onLeave: () => void;
+  onNarrate: () => void;
+}) {
+  const { t } = useLang();
+  if (past) return null;
+  if (hasRole) {
+    return (
+      <Panel className="space-y-3">
+        <p className="text-[15px]">{t("roleReady")}</p>
+        <Button size="lg" onClick={onShowRole}>
+          <Icon name="eye" className="h-5 w-5" />
+          {t("seeMyRole")}
+        </Button>
+      </Panel>
+    );
+  }
+  if (joinable && !registered) {
+    return (
+      <Panel className="space-y-3">
+        <p className="text-[15px]">{t("joinQuestion")}</p>
+        <Button size="lg" onClick={onJoin}>
+          {t("imComing")}
+        </Button>
+      </Panel>
+    );
+  }
+  if (joinable && registered) {
+    return (
+      <Panel className="space-y-3">
+        <Note tone="ok">{t("youAreOnTheList")}</Note>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" onClick={onLeave}>
+            {t("cantCome")}
+          </Button>
+          <Button variant="secondary" onClick={onNarrate}>
+            {t("beNarrator")}
+          </Button>
+        </div>
+      </Panel>
+    );
+  }
+  return <p className="px-1 text-[15px] text-muted">{registered ? t("waitForRoles") : t("closedJoin")}</p>;
+}
+
+function SetupStep({
+  index,
+  title,
+  summary,
+  done,
+  open,
+  children,
+}: {
+  index: number;
+  title: string;
+  summary: string;
+  done: boolean;
+  open: boolean;
+  children: React.ReactNode;
+}) {
+  const { n } = useLang();
   return (
-    <div className="flex items-center justify-between gap-3">
-      <span className="text-muted">{label}</span>
-      <span className="text-end font-medium">{value}</span>
-    </div>
+    <Panel className={`space-y-3 ${open ? "" : "opacity-90"}`}>
+      <div className="flex items-center gap-3">
+        <span
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-base font-bold ${
+            done ? "bg-citizen/20 text-citizen" : open ? "bg-accent text-accent-ink" : "bg-raised text-muted"
+          }`}
+        >
+          {done ? <Icon name="check" className="h-5 w-5" /> : n(index)}
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-bold">{title}</h2>
+          <p className="truncate text-sm text-muted">{summary}</p>
+        </div>
+      </div>
+      {open ? children : null}
+    </Panel>
   );
 }
