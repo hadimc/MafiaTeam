@@ -28,7 +28,12 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [user, store] = await Promise.all([getSessionUser(), cookies()]);
   const lang = readLangCookie(store.get(LANG_COOKIE)?.value);
   return (
-    <html lang={lang} dir={lang === "fa" ? "rtl" : "ltr"} className={`${vazir.variable} h-full antialiased`}>
+    <html
+      lang={lang}
+      dir={lang === "fa" ? "rtl" : "ltr"}
+      translate="no"
+      className={`notranslate ${vazir.variable} h-full antialiased`}
+    >
       <body className="min-h-full">
         <LangProvider lang={lang}>
           <AppShell user={user}>{children}</AppShell>

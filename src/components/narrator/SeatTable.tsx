@@ -95,7 +95,8 @@ export function SeatTable({
               ) : null}
             </span>
             <span
-              className={`mt-1 block w-full truncate text-center text-[12px] font-semibold leading-4 ${
+              translate="no"
+              className={`notranslate mt-1 block w-full truncate text-center text-[12px] font-semibold leading-4 ${
                 player.alive ? "text-ink" : "text-muted line-through"
               }`}
             >

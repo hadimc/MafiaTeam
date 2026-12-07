@@ -71,7 +71,9 @@ export function RoleChip({ player }: { player?: Player | null }) {
       <span className="flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-accent-ink">
         {n(player.seatNumber)}
       </span>
-      <span className="truncate">{name(player.user)}</span>
+      <span translate="no" className="notranslate truncate">
+        {name(player.user)}
+      </span>
       {player.alive ? null : <span className="shrink-0 text-xs">· {t("outShort")}</span>}
     </span>
   );

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useLang } from "@/lib/lang";
+import { LangToggle } from "@/components/LangToggle";
 import { Icon, type IconName } from "@/components/ui";
 import type { SessionUser } from "@/lib/auth";
 
@@ -37,7 +38,16 @@ export function AppShell({
   return (
     <div className="min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col">
-        <main className={`flex flex-1 flex-col ${fullScreen ? "" : "px-4 pt-3"} ${showTabs ? "pb-28" : fullScreen ? "" : "pb-8"}`}>
+        <div
+          className={`flex shrink-0 justify-end px-4 pt-2 ${fullScreen ? "safe-top border-b border-line bg-bg" : ""}`}
+        >
+          <LangToggle />
+        </div>
+        <main
+          className={`flex flex-1 flex-col ${fullScreen ? "" : "px-4 pt-1"} ${
+            showTabs ? "pb-28" : fullScreen ? "" : "pb-8"
+          }`}
+        >
           {children}
         </main>
       </div>

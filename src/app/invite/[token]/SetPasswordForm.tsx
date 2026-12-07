@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { useLang } from "@/lib/lang";
 import { BrandMark, Button, Field, Note, PasswordField } from "@/components/ui";
-import { AuthLangSwitch } from "@/components/AuthLangSwitch";
 import { setPasswordWithTokenAction } from "@/server/actions/users";
 
 export function SetPasswordForm({ kind, token }: { kind: "invite" | "reset"; token: string }) {
@@ -13,7 +12,6 @@ export function SetPasswordForm({ kind, token }: { kind: "invite" | "reset"; tok
 
   return (
     <div className="flex flex-1 flex-col gap-6 py-4">
-      <AuthLangSwitch />
       <div className="flex flex-1 flex-col justify-center gap-8">
         <div className="text-center">
           <BrandMark className="mx-auto mb-5 h-16 w-16" />
