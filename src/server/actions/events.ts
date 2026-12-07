@@ -6,7 +6,7 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 import { parseConfig } from "@/engine";
 import { getEventBySlug, canManageEventScenario, isNarrator } from "@/lib/queries";
 import { MAX_NARRATORS } from "@/lib/roster";
-import { isRosterOpen, canReopenScenario } from "@/lib/stats";
+import { isRosterOpen, canDeal, canReopenScenario } from "@/lib/stats";
 import {
   EXIT_CARDS,
   defaultConfig,
@@ -45,6 +45,42 @@ function rosterUnlocked(event: { status: string; narrators: { userId: string }[]
   return isRosterOpen(event.status) || (event.narrators.length === 0 && event.status === "scenario_finalized");
 }
 
+function canEditSeats(status: string) {
+  return isRosterOpen(status) || canDeal(status);
+}
+
+/** Keep player seat numbers contiguous 1..N; narrators get no seat. */
+async function renumberPlayerSeats(eventId: string) {
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    include: {
+      narrators: true,
+      registrations: { orderBy: [{ registeredAt: "asc" }] },
+    },
+  });
+  if (!event) return;
+  const narratorSet = new Set(event.narrators.map((row) => row.userId));
+  const players = event.registrations.filter((row) => !narratorSet.has(row.userId));
+  const sorted = [...players].sort((a, b) => {
+    if (a.seatNumber != null && b.seatNumber != null) return a.seatNumber - b.seatNumber;
+    if (a.seatNumber != null) return -1;
+    if (b.seatNumber != null) return 1;
+    return a.registeredAt.getTime() - b.registeredAt.getTime();
+  });
+  await prisma.$transaction([
+    ...sorted.map((row, index) =>
+      prisma.eventRegistration.update({
+        where: { id: row.id },
+        data: { seatNumber: index + 1 },
+      }),
+    ),
+    prisma.eventRegistration.updateMany({
+      where: { eventId, userId: { in: [...narratorSet] } },
+      data: { seatNumber: null },
+    }),
+  ]);
+}
+
 function canManageRoster(
   actor: { id: string; isAdmin: boolean },
   event: { createdById: string; narrators: { userId: string }[] },
@@ -64,6 +100,7 @@ export async function joinEventAction(eventId: string) {
   if (!existing) {
     await prisma.eventRegistration.create({ data: { eventId, userId: user.id } });
   }
+  await renumberPlayerSeats(eventId);
   touchEvent(event.slug);
   return { ok: true as const };
 }
@@ -83,6 +120,7 @@ export async function addPlayerToEventAction(eventId: string, userId: string) {
   if (!existing) {
     await prisma.eventRegistration.create({ data: { eventId, userId } });
   }
+  await renumberPlayerSeats(eventId);
   touchEvent(event.slug);
   return { ok: true as const };
 }
@@ -95,6 +133,7 @@ export async function removePlayerFromEventAction(eventId: string, userId: strin
 
   await prisma.eventNarrator.deleteMany({ where: { eventId, userId } });
   await prisma.eventRegistration.deleteMany({ where: { eventId, userId } });
+  await renumberPlayerSeats(eventId);
   touchEvent(event.slug);
   return { ok: true as const };
 }
@@ -112,6 +151,7 @@ export async function leaveEventAction(eventId: string) {
     await prisma.eventNarrator.deleteMany({ where: { eventId, userId: user.id } });
     await prisma.eventRegistration.delete({ where: { id: existing.id } });
   }
+  await renumberPlayerSeats(eventId);
   touchEvent(event.slug);
   return { ok: true as const };
 }
@@ -154,11 +194,42 @@ export async function switchSeatAction(eventId: string) {
       data: { narratorVolunteer: true },
     });
   }
+  await renumberPlayerSeats(eventId);
   touchEvent(event.slug);
 }
 
 export async function volunteerNarratorAction(eventId: string) {
   return switchSeatAction(eventId);
+}
+
+/** Save the moderator's table order before dealing roles. */
+export async function reorderSeatsAction(eventId: string, orderedUserIds: string[]) {
+  const user = await requireUser();
+  const event = await prisma.event.findUnique({
+    where: { id: eventId },
+    include: { narrators: true, registrations: true },
+  });
+  if (!event || !canManageEventScenario(user, event)) return { error: "forbidden" as const };
+  if (!canEditSeats(event.status)) return { error: "locked" as const };
+
+  const narratorSet = new Set(event.narrators.map((row) => row.userId));
+  const playerIds = new Set(
+    event.registrations.filter((row) => !narratorSet.has(row.userId)).map((row) => row.userId),
+  );
+  if (orderedUserIds.length !== playerIds.size || orderedUserIds.some((id) => !playerIds.has(id))) {
+    return { error: "count" as const };
+  }
+
+  await prisma.$transaction(
+    orderedUserIds.map((userId, index) =>
+      prisma.eventRegistration.update({
+        where: { eventId_userId: { eventId, userId } },
+        data: { seatNumber: index + 1 },
+      }),
+    ),
+  );
+  touchEvent(event.slug);
+  return { ok: true as const };
 }
 
 export async function assignNarratorAction(eventId: string, userId: string) {
@@ -188,6 +259,7 @@ export async function assignNarratorAction(eventId: string, userId: string) {
       data: { narratorVolunteer: true },
     });
   }
+  await renumberPlayerSeats(eventId);
   touchEvent(event.slug);
 }
 
@@ -273,53 +345,63 @@ export async function finalizeScenarioAction(eventId: string, formData: FormData
           descriptionEn,
         }));
 
-  const reuse = event.scenario && !event.scenario.active && event.scenarioId;
-  if (reuse && event.scenarioId) {
-    await prisma.$transaction([
-      prisma.game.deleteMany({ where: { eventId } }),
-      prisma.role.deleteMany({ where: { scenarioId: event.scenarioId } }),
-      prisma.scenario.update({
-        where: { id: event.scenarioId },
+  // Prefer the night-specific clone for this event (same unique nameEn) so deal→reset→finalize
+  // does not hit Scenario_nameEn_key when the moderator re-picks a catalog table.
+  const nightClone =
+    (await prisma.scenario.findUnique({ where: { nameEn: uniqueNameEn } })) ??
+    (event.scenario && !event.scenario.active ? event.scenario : null);
+
+  try {
+    if (nightClone && !nightClone.active) {
+      await prisma.$transaction([
+        prisma.game.deleteMany({ where: { eventId } }),
+        prisma.role.deleteMany({ where: { scenarioId: nightClone.id } }),
+        prisma.scenario.update({
+          where: { id: nightClone.id },
+          data: {
+            name: nameFa,
+            nameEn: uniqueNameEn,
+            attendeeCount: attendees,
+            narratorCount: event.narrators.length,
+            supportedPlayerCount: players,
+            configuration,
+            version: { increment: 1 },
+            roles: { create: roles },
+          },
+        }),
+        prisma.event.update({
+          where: { id: eventId },
+          data: { scenarioId: nightClone.id, status: "scenario_finalized" },
+        }),
+      ]);
+    } else {
+      const clone = await prisma.scenario.create({
         data: {
           name: nameFa,
           nameEn: uniqueNameEn,
+          description: base.description,
+          descriptionEn: base.descriptionEn,
           attendeeCount: attendees,
           narratorCount: event.narrators.length,
           supportedPlayerCount: players,
           configuration,
-          version: { increment: 1 },
+          active: false,
           roles: { create: roles },
+          exitCards: { create: exitCards },
         },
-      }),
-      prisma.event.update({
-        where: { id: eventId },
-        data: { status: "scenario_finalized" },
-      }),
-    ]);
-  } else {
-    const clone = await prisma.scenario.create({
-      data: {
-        name: nameFa,
-        nameEn: uniqueNameEn,
-        description: base.description,
-        descriptionEn: base.descriptionEn,
-        attendeeCount: attendees,
-        narratorCount: event.narrators.length,
-        supportedPlayerCount: players,
-        configuration,
-        active: false,
-        roles: { create: roles },
-        exitCards: { create: exitCards },
-      },
-    });
-    await prisma.$transaction([
-      prisma.game.deleteMany({ where: { eventId } }),
-      prisma.event.update({
-        where: { id: eventId },
-        data: { scenarioId: clone.id, status: "scenario_finalized" },
-      }),
-    ]);
+      });
+      await prisma.$transaction([
+        prisma.game.deleteMany({ where: { eventId } }),
+        prisma.event.update({
+          where: { id: eventId },
+          data: { scenarioId: clone.id, status: "scenario_finalized" },
+        }),
+      ]);
+    }
+  } catch {
+    return { error: "save" as const };
   }
+  await renumberPlayerSeats(eventId);
   touchEvent(event.slug);
   return { ok: true as const };
 }

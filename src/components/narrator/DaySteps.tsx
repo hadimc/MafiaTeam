@@ -19,6 +19,7 @@ import { Button, Icon } from "@/components/ui";
 import {
   clearDayChoiceAction,
   discardBeautifulMindAction,
+  discardExitCardAction,
   eliminatePlayerAction,
   recordExitVoteAction,
   recordGunnerShotAction,
@@ -474,11 +475,23 @@ function LotteryStep({ p }: { p: DayProps }) {
   );
 }
 
+function exitCardDrawn(game: Game, cardId: string) {
+  return game.actions.some((action) => {
+    if (action.actionType !== "exit_card") return false;
+    try {
+      return (JSON.parse(action.metadata || "{}") as { id?: string }).id === cardId;
+    } catch {
+      return false;
+    }
+  });
+}
+
 function ExitCardStep({ p }: { p: DayProps }) {
-  const { t } = useLang();
+  const { t, pick } = useLang();
   const { game } = p;
   const snapshot = readSnapshot(game.scenarioSnapshot);
   const remaining = snapshot.exitCards.filter((card) => !card.used);
+  const removed = snapshot.exitCards.filter((card) => card.used && !exitCardDrawn(game, card.id));
   const cuffDrawn =
     Boolean(handcuffsTarget(game.actions, game.currentDay)) ||
     game.actions.some((action) => {
@@ -510,6 +523,43 @@ function ExitCardStep({ p }: { p: DayProps }) {
           </div>
         </>
       )}
+      <PrivateNote title={t("manageExitCards")}>
+        {remaining.length ? (
+          <ul className="mt-2 space-y-2">
+            {remaining.map((card) => (
+              <li key={card.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate font-semibold">{pick(card.name, card.nameEn)}</span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-auto shrink-0"
+                  onClick={() => p.act(() => discardExitCardAction(game.id, card.id))}
+                >
+                  {t("removeExitCard")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {removed.length ? (
+          <div className="mt-3 space-y-2">
+            <p className="text-sm font-semibold text-muted">{t("removedExitCards")}</p>
+            {removed.map((card) => (
+              <div key={card.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate font-semibold">{pick(card.name, card.nameEn)}</span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  className="w-auto shrink-0"
+                  onClick={() => p.act(() => discardExitCardAction(game.id, card.id))}
+                >
+                  {t("putExitCardBack")}
+                </Button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+      </PrivateNote>
       <BeautifulMind game={game} act={p.act} />
       {cuffDrawn ? (
         <>

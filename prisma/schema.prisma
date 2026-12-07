@@ -77,6 +77,8 @@ model EventRegistration {
   userId            String
   registeredAt      DateTime @default(now())
   narratorVolunteer Boolean  @default(false)
+  /// Seat at the table for players (null for narrators). Set before deal.
+  seatNumber        Int?
 
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
   user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)

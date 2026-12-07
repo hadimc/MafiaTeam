@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { assignRoles, shuffle, type RoleDef } from "./index";
+import { assignRoles, assignRolesToSeats, shuffle, type RoleDef } from "./index";
 
 function role(key: string, quantity = 1): RoleDef {
   return {
@@ -35,6 +35,19 @@ test("assignRoles does not sort players by name or id", () => {
   assert.equal(byUser.aaron, "watson");
   assert.equal(dealt[0]?.seatNumber, 1);
   assert.equal(dealt[0]?.userId, "zack");
+});
+
+test("assignRolesToSeats keeps people in the given order and only shuffles roles", () => {
+  const keep = (maxExclusive: number) => maxExclusive - 1;
+  const dealt = assignRolesToSeats(["aaron", "zack"], [role("godfather"), role("watson")], keep);
+  assert.deepEqual(
+    dealt.map((row) => row.userId),
+    ["aaron", "zack"],
+  );
+  assert.equal(dealt[0]?.seatNumber, 1);
+  assert.equal(dealt[1]?.seatNumber, 2);
+  assert.equal(dealt[0]?.role.key, "godfather");
+  assert.equal(dealt[1]?.role.key, "watson");
 });
 
 test("live deals are uniform and ignore registration / name order", () => {

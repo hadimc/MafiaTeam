@@ -24,7 +24,7 @@ export function Roster({
   onRemove,
 }: {
   title: string;
-  people: { userId: string; user: Person }[];
+  people: { userId: string; seatNumber?: number | null; user: Person }[];
   me: string;
   seat: "narrator" | "player";
   canSwitch: boolean;
@@ -33,17 +33,29 @@ export function Roster({
 }) {
   const { t, name } = useLang();
   const [confirm, setConfirm] = useState<string | null>(null);
+  const ordered =
+    seat === "player"
+      ? [...people].sort((a, b) => {
+          const sa = a.seatNumber && a.seatNumber > 0 ? a.seatNumber : Number.MAX_SAFE_INTEGER;
+          const sb = b.seatNumber && b.seatNumber > 0 ? b.seatNumber : Number.MAX_SAFE_INTEGER;
+          return sa - sb;
+        })
+      : people;
   return (
     <div className="space-y-2">
       <p className="px-1 text-sm font-semibold text-muted">{title}</p>
-      {people.length === 0 ? (
+      {ordered.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-line px-4 py-3 text-[15px] text-muted">{t("nobodyYet")}</p>
       ) : (
         <ol className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg-elev">
-          {people.map((reg, i) => (
+          {ordered.map((reg, i) => (
             <li key={reg.userId} className="flex min-h-14 items-center gap-3 px-3 py-2">
-              <SeatAvatar name={name(reg.user)} seat={seat === "player" ? i + 1 : undefined} size="sm" />
-              <span className="min-w-0 flex-1 truncate font-medium">
+              <SeatAvatar
+                name={name(reg.user)}
+                seat={seat === "player" ? (reg.seatNumber && reg.seatNumber > 0 ? reg.seatNumber : i + 1) : undefined}
+                size="sm"
+              />
+              <span translate="no" className="notranslate min-w-0 flex-1 truncate font-medium">
                 {name(reg.user)}
                 {reg.userId === me ? <span className="text-sm text-muted"> ({t("you")})</span> : null}
               </span>

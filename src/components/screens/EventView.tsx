@@ -39,7 +39,9 @@ import {
 } from "@/server/actions/events";
 import { dealRolesAction, closeGameAction, endGameAction, resetGameAction } from "@/server/actions/games";
 import { pullEventAction } from "@/server/actions/live";
-import { canDeal, eventLane, eventStatusKey, hasFinalizedScenario, isJoinable, isRosterOpen } from "@/lib/stats";
+import { asFaction, canDeal, eventLane, eventStatusKey, hasFinalizedScenario, isJoinable, isRosterOpen } from "@/lib/stats";
+import { SeatArrange } from "@/components/screens/SeatArrange";
+import { SeatTable, TableCenter } from "@/components/narrator/SeatTable";
 
 type Person = { displayName: string; displayNameEn: string };
 
@@ -61,12 +63,14 @@ type EventPayload = {
     nameEn: string;
     attendeeCount: number;
     supportedPlayerCount: number;
+    active?: boolean;
     configuration?: string;
     roles?: { key: string; quantity: number }[];
   } | null;
   registrations: {
     userId: string;
     narratorVolunteer: boolean;
+    seatNumber?: number | null;
     user: { id: string; username: string } & Person;
   }[];
   games: {
@@ -165,7 +169,27 @@ export function EventView({
   const mine = game?.players.find((player) => player.userId === user.id);
   const catalog = scenarios.filter((s) => s.active);
   const matching = scenariosMatchingPlayerCount(catalog, players.length);
-  const picker = matching.length ? matching : catalog;
+  const catalogPicker = matching.length ? matching : catalog;
+  // After deal→reset the night clone stays selected; keep it visible in the picker.
+  const linkedNight =
+    scenarios.find((s) => s.id === scenarioId && !s.active) ??
+    (event.scenario && event.scenario.active === false && event.scenario.id === scenarioId
+      ? {
+          id: event.scenario.id,
+          name: event.scenario.name,
+          nameEn: event.scenario.nameEn,
+          attendeeCount: event.scenario.attendeeCount,
+          narratorCount: 0,
+          supportedPlayerCount: event.scenario.supportedPlayerCount,
+          active: false,
+          configuration: event.scenario.configuration,
+          roles: event.scenario.roles ?? [],
+        }
+      : null);
+  const picker =
+    linkedNight && !catalogPicker.some((s) => s.id === linkedNight.id)
+      ? [linkedNight as ScenarioOption, ...catalogPicker]
+      : catalogPicker;
   const finalized = hasFinalizedScenario(event.status);
   const scenarioLabel = event.scenario ? displayScenarioName(event.scenario, event.slug, lang, event) : "";
 
@@ -209,6 +233,8 @@ export function EventView({
     if (result?.error === "count") setError(`${t("seatedVsDealt")} (${n(result.actual ?? 0)}/${n(result.expected ?? 0)})`);
     else if (result?.error === "incomplete") setError(t("scenario"));
     else if (result?.error === "max") setError(t("maxNarrators"));
+    else if (result?.error === "locked") setError(t("seatsLocked"));
+    else if (result?.error === "save" || result?.error === "forbidden") setError(t("tryAgain"));
     router.refresh();
   }
 
@@ -431,6 +457,7 @@ export function EventView({
           >
             {canDeal(event.status) ? (
               <>
+                {players.length ? <SeatArrange eventId={event.id} people={players} /> : null}
                 {error ? <Note tone="danger">{error}</Note> : null}
                 <Button size="lg" onClick={() => void deal()}>
                   <Icon name="cards" className="h-5 w-5" />
@@ -440,6 +467,21 @@ export function EventView({
             ) : null}
             {dealtCards && game ? (
               <>
+                <SeatTable
+                  players={game.players.map((player) => ({
+                    id: player.id,
+                    seatNumber: player.seatNumber,
+                    roleKey: player.roleKey,
+                    roleName: player.roleName,
+                    roleNameEn: player.roleNameEn,
+                    faction: asFaction(player.faction) ?? "citizen",
+                    alive: player.alive,
+                    user: player.user,
+                  }))}
+                  showRoles
+                  look={() => ({ enabled: true })}
+                  center={<TableCenter title={t("stepDeal")} value={n(game.players.length)} />}
+                />
                 {!live && seenCount < game.players.length ? (
                   <p className="px-1 text-[15px] text-muted">
                     {t("notSeenYet")}:{" "}

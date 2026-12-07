@@ -49,7 +49,10 @@ export async function getEventBySlug(slug: string) {
     include: {
       narrators: { include: { user: true }, orderBy: { createdAt: "asc" } },
       scenario: { include: { roles: { orderBy: { nightOrder: "asc" } }, exitCards: true } },
-      registrations: { include: { user: true }, orderBy: { registeredAt: "asc" } },
+      registrations: {
+        include: { user: true },
+        orderBy: [{ seatNumber: "asc" }, { registeredAt: "asc" }],
+      },
       games: gameWithPlayers,
     },
   });

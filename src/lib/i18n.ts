@@ -74,6 +74,10 @@ export const dictionary = {
     fa: "صندلی‌ها قفل است تا مادریتور سناریو را دوباره باز کند.",
     en: "Seats are locked until a moderator reopens the scenario.",
   },
+  tryAgain: {
+    fa: "ثبت نشد. یک بار دیگر امتحان کنید.",
+    en: "That did not save. Please try again.",
+  },
   reopenScenario: { fa: "باز کردن سناریو", en: "Reopen scenario" },
   stopGame: { fa: "توقف بازی", en: "Stop game" },
   resetGame: { fa: "شروع دوبارهٔ بازی", en: "Restart game" },
@@ -231,6 +235,13 @@ export const dictionary = {
   logout: { fa: "خروج", en: "Log out" },
   invalidLogin: { fa: "نام کاربری یا رمز اشتباه است", en: "Wrong username or password" },
   dealRoles: { fa: "پخش نقش‌ها", en: "Deal roles" },
+  seatTableBeforeDeal: { fa: "صندلی‌ها", en: "Seats" },
+  seatTableBeforeDealHint: {
+    fa: "صندلی‌ها را مثل نشستن واقعی دور میز بچینید. یک نفر را روی صندلی دیگری بکشید تا جابه‌جا شوند؛ دور میز بکشید تا همه بچرخند.",
+    en: "Match the app to how people actually sat. Drag a person onto another seat to swap; drag around the table to rotate everyone.",
+  },
+  rotateSeatsClockwise: { fa: "چرخش ساعت‌گرد", en: "Rotate clockwise" },
+  rotateSeatsCounterClockwise: { fa: "چرخش پادساعت‌گرد", en: "Rotate counter-clockwise" },
   finalizeScenario: { fa: "تأیید سناریو", en: "Confirm scenario" },
   nextPhase: { fa: "فاز بعد", en: "Next phase" },
   undo: { fa: "برگرداندن", en: "Undo" },
@@ -590,6 +601,14 @@ export const dictionary = {
   lottery: { fa: "قرعه", en: "Lottery" },
   noExitCards: { fa: "کارت خروجی نمانده.", en: "No exit cards left." },
   pickACard: { fa: "بازیکن یک کارت انتخاب کند", en: "Let the player pick a card" },
+  removeExitCard: { fa: "برداشتن از دسته", en: "Take out of the deck" },
+  putExitCardBack: { fa: "برگرداندن به دسته", en: "Put it back" },
+  removedExitCards: { fa: "کارت‌های برداشته‌شده", en: "Removed from the deck" },
+  manageExitCards: {
+    fa: "اگر کارتی لازم نیست، اینجا از دسته بردارید.",
+    en: "Remove a card from the deck here if you do not need it.",
+  },
+
   handcuffs: { fa: "دستبند", en: "Handcuffs" },
   handcuffsWho: { fa: "دستبند به چه کسی خورد؟", en: "Who gets the handcuffs?" },
   handcuffsHint: {
@@ -647,7 +666,7 @@ export const dictionary = {
   stepPlayers: { fa: "بازیکنان", en: "Players" },
   stepScenario: { fa: "سناریو", en: "Scenario" },
   stepScenarioHint: { fa: "یک سناریو انتخاب و تأیید کنید", en: "Pick and confirm a scenario" },
-  stepDeal: { fa: "پخش نقش‌ها", en: "Deal roles" },
+  stepDeal: { fa: "نقش‌ها و صندلی‌ها", en: "Roles and Seats" },
   stepDealHint: { fa: "بعد از تأیید سناریو", en: "After the scenario is confirmed" },
   stepDealReady: { fa: "هر بازیکن نقشش را روی گوشی خودش می‌بیند", en: "Each player sees their role on their own phone" },
   needNarrator: { fa: "اول یک نفر باید مادریتور شود.", en: "Someone needs to be the moderator first." },

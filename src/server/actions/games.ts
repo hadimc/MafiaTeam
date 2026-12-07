@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/auth";
 import {
-  assignRoles,
+  assignRolesToSeats,
   canTransition,
   parseConfig,
   randomBlueGreen,
@@ -20,7 +20,6 @@ import { nightNoteText } from "@/lib/nightNotes";
 import { canManageEventScenario, getGameForNarrator, isNarrator, readSnapshot, snapshotFromScenario } from "@/lib/queries";
 import {
   activeJackCurse,
-  beautifulMindDeckState,
   gunnerActiveHolders,
   gunnerAmmo,
   jackCurseRound,
@@ -77,7 +76,14 @@ export async function dealRolesAction(eventId: string) {
   }
 
   const narratorSet = new Set(event.narrators.map((n) => n.userId));
-  const playerRegs = event.registrations.filter((r) => !narratorSet.has(r.userId));
+  const playerRegs = [...event.registrations]
+    .filter((r) => !narratorSet.has(r.userId))
+    .sort((a, b) => {
+      if (a.seatNumber != null && b.seatNumber != null) return a.seatNumber - b.seatNumber;
+      if (a.seatNumber != null) return -1;
+      if (b.seatNumber != null) return 1;
+      return a.registeredAt.getTime() - b.registeredAt.getTime();
+    });
   const roles: RoleDef[] = event.scenario.roles.map((role) => ({
     key: role.key,
     name: role.name,
@@ -93,7 +99,8 @@ export async function dealRolesAction(eventId: string) {
     return { error: "count", expected: poolCount, actual: playerRegs.length };
   }
 
-  const dealt = assignRoles(
+  // Roles are shuffled; people keep the moderator's seat order.
+  const dealt = assignRolesToSeats(
     playerRegs.map((r) => r.userId),
     roles,
   );
@@ -934,27 +941,54 @@ export async function undoLastInquiryAction(gameId: string) {
   revalidateGame(gameId, game.event.slug);
 }
 
-export async function discardBeautifulMindAction(gameId: string) {
+function exitCardMetaId(metadata?: string | null) {
+  try {
+    const value = JSON.parse(metadata || "{}") as { id?: string; key?: string };
+    return value.id || null;
+  } catch {
+    return null;
+  }
+}
+
+/** Remove an exit card from the deck without drawing it, or put a removed card back. */
+export async function discardExitCardAction(gameId: string, cardId: string) {
   const { user, game } = await narratorGame(gameId);
   const snapshot = readSnapshot(game.scenarioSnapshot);
-  const card = snapshot.exitCards.find((item) => item.key === "mind");
+  const card = snapshot.exitCards.find((item) => item.id === cardId);
   if (!card) return { error: "empty" as const };
 
-  const state = beautifulMindDeckState(snapshot.exitCards, game.actions);
-  if (state === "drawn") return { error: "drawn" as const };
+  const drawn = game.actions.some(
+    (action) =>
+      action.actionType === "exit_card" &&
+      !action.reversed &&
+      exitCardMetaId(action.metadata) === card.id,
+  );
+  if (drawn) return { error: "drawn" as const };
 
-  if (state === "removed") {
+  const discarded = game.actions.filter(
+    (action) =>
+      action.actionType === "discard_exit_card" &&
+      !action.reversed &&
+      exitCardMetaId(action.metadata) === card.id,
+  );
+
+  if (discarded.length > 0 || (card.used && !drawn)) {
     card.used = false;
-    await prisma.$transaction([
-      prisma.game.update({
-        where: { id: gameId },
-        data: { scenarioSnapshot: JSON.stringify(snapshot) },
-      }),
-      prisma.gameAction.updateMany({
-        where: { gameId, actionType: "discard_exit_card", reversed: false },
+    await prisma.game.update({
+      where: { id: gameId },
+      data: { scenarioSnapshot: JSON.stringify(snapshot) },
+    });
+    if (discarded.length) {
+      await prisma.gameAction.updateMany({
+        where: {
+          gameId,
+          actionType: "discard_exit_card",
+          reversed: false,
+          id: { in: discarded.map((action) => action.id) },
+        },
         data: { reversed: true },
-      }),
-    ]);
+      });
+    }
     revalidateGame(gameId, game.event.slug);
     return { card, restored: true as const };
   }
@@ -970,13 +1004,21 @@ export async function discardBeautifulMindAction(gameId: string) {
     game.currentPhase,
     user.id,
     "discard_exit_card",
-    "کارت ذهن زیبا از دسته خارج شد",
-    "Beautiful Mind removed from the deck",
+    `کارت خروج از دسته خارج شد: ${card.name}`,
+    `Exit card removed from the deck: ${card.nameEn}`,
     undefined,
     JSON.stringify({ key: card.key, id: card.id }),
   );
   revalidateGame(gameId, game.event.slug);
   return { card, restored: false as const };
+}
+
+export async function discardBeautifulMindAction(gameId: string) {
+  const { game } = await narratorGame(gameId);
+  const snapshot = readSnapshot(game.scenarioSnapshot);
+  const card = snapshot.exitCards.find((item) => item.key === "mind");
+  if (!card) return { error: "empty" as const };
+  return discardExitCardAction(gameId, card.id);
 }
 
 export async function drawExitCardAction(gameId: string, cardId: string) {

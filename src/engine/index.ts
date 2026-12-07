@@ -120,6 +120,19 @@ export function assignRoles(playerIds: string[], roles: RoleDef[], rand: RandInt
   }));
 }
 
+/** Shuffle roles onto a fixed seat order (people stay where the moderator put them). */
+export function assignRolesToSeats(orderedUserIds: string[], roles: RoleDef[], rand: RandInt = randomInt) {
+  const pool = buildRolePool(roles, rand);
+  if (pool.length !== orderedUserIds.length) {
+    throw new Error(`ROLE_COUNT_MISMATCH:${pool.length}:${orderedUserIds.length}`);
+  }
+  return orderedUserIds.map((userId, index) => ({
+    userId,
+    seatNumber: index + 1,
+    role: pool[index],
+  }));
+}
+
 export function defenseThreshold(livingCount: number) {
   return Math.max(0, Math.floor(livingCount / 2) - 1);
 }
