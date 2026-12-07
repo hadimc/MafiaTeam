@@ -35,6 +35,7 @@ import {
   stageFromGame,
 } from "@/lib/stages";
 import { zodiacRulesFromSnapshot, zodiacShootsOnNight } from "@/lib/zodiac";
+import { AI_JUDGE_CLEARED, scheduleAiJudge } from "@/server/aiJudge";
 
 async function narratorGame(gameId: string) {
   const user = await requireUser();
@@ -1158,6 +1159,7 @@ export async function endGameAction(gameId: string, winningFaction: string) {
     undefined,
     closing ? JSON.stringify({ phase: game.currentPhase, nightStep: game.nightStep }) : "{}",
   );
+  if (closing || game.winningFaction !== winningFaction) await scheduleAiJudge(gameId);
   revalidateGame(gameId, game.event.slug);
 }
 
@@ -1177,7 +1179,14 @@ export async function reopenGameAction(gameId: string) {
   }
   await prisma.game.update({
     where: { id: gameId },
-    data: { status: "in_progress", winningFaction: null, finishedAt: null, currentPhase: phase, nightStep },
+    data: {
+      status: "in_progress",
+      winningFaction: null,
+      finishedAt: null,
+      currentPhase: phase,
+      nightStep,
+      ...AI_JUDGE_CLEARED,
+    },
   });
   await prisma.event.update({ where: { id: game.eventId }, data: { status: "in_progress" } });
   await log(gameId, game.currentDay, phase, user.id, "reopen", "بازی دوباره باز شد", "Game reopened");
@@ -1198,6 +1207,7 @@ export async function closeGameAction(gameId: string) {
     });
     await prisma.event.update({ where: { id: game.eventId }, data: { status: "finished" } });
     await log(gameId, game.currentDay, "game_over", user.id, "close", "بازی بسته شد", "Game closed");
+    await scheduleAiJudge(gameId);
     revalidateGame(gameId, game.event.slug);
   }
   redirect(`/events/${game.event.slug}`);

@@ -8,11 +8,14 @@ export function AdminHome({
   events,
   scenarios,
   rules,
+  aiModel,
 }: {
   users: number;
   events: number;
   scenarios: number;
   rules: number;
+  /** Null when the AI judge is off. */
+  aiModel: string | null;
 }) {
   const { t, n } = useLang();
   return (
@@ -23,6 +26,12 @@ export function AdminHome({
         <ListRow href="/admin/users" icon="user" label={t("users")} hint={`${n(users)} ${t("accountsWord")}`} />
         <ListRow href="/admin/scenarios" icon="cards" label={t("scenarios")} hint={`${n(scenarios)} ${t("scenarios")}`} />
         <ListRow href="/admin/rules" icon="book" label={t("rules")} hint={`${n(rules)} ${t("rules")}`} />
+        <ListRow
+          href="/admin/ai"
+          icon="star"
+          label={t("aiNav")}
+          hint={aiModel ? `${t("aiOn")} · ${aiModel}` : t("aiOff")}
+        />
       </ListGroup>
     </div>
   );

@@ -9,6 +9,7 @@ const items = [
   { href: "/admin/users", key: "users" as const },
   { href: "/admin/scenarios", key: "scenarios" as const },
   { href: "/admin/rules", key: "rules" as const },
+  { href: "/admin/ai", key: "aiNav" as const },
 ];
 
 export function AdminNav() {

@@ -148,6 +148,14 @@ model Game {
   finishedAt        DateTime?
   winningFaction    String?
   createdAt         DateTime  @default(now())
+  /// AI judge: null (not asked) | pending | done | error
+  aiStatus          String?
+  aiPlayerId        String?
+  aiReason          String?
+  aiReasonFa        String?
+  aiModel           String?
+  aiError           String?
+  aiRequestedAt     DateTime?
 
   event     Event          @relation(fields: [eventId], references: [id], onDelete: Cascade)
   players   GamePlayer[]
@@ -248,6 +256,16 @@ model StatusEffect {
 
   game   Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
   player GamePlayer @relation(fields: [gamePlayerId], references: [id], onDelete: Cascade)
+}
+
+/// Single row (id "default"): OpenAI-compatible endpoint used to judge the best player.
+model AiSettings {
+  id        String   @id @default("default")
+  baseUrl   String   @default("")
+  model     String   @default("")
+  /// Encrypted with a key derived from SESSION_SECRET.
+  apiKey    String   @default("")
+  updatedAt DateTime @updatedAt
 }
 
 model HouseRule {

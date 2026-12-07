@@ -1,17 +1,27 @@
 import { requireUser } from "@/lib/auth";
-import { getFinishedEventRecap } from "@/lib/queries";
+import { getFinishedEventRecap, isNarrator } from "@/lib/queries";
 import { notFound } from "next/navigation";
 import { EventResults } from "@/components/screens/EventResults";
-import { zodiacRulesFromSnapshot } from "@/lib/zodiac";
+import { standaloneReport } from "@/lib/aiReport";
+import { gameReportInput, loadAiSettings } from "@/server/aiJudge";
 
 export const dynamic = "force-dynamic";
 
+/** A pending AI request this old is treated as lost (e.g. the server restarted mid-call). */
+const AI_STALE_MS = 5 * 60_000;
+
+function aiStale(status: string | null, requestedAt: Date | null) {
+  return status === "pending" && (!requestedAt || Date.now() - requestedAt.getTime() > AI_STALE_MS);
+}
+
 export default async function EventResultsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  await requireUser(`/events/${slug}/results`);
+  const user = await requireUser(`/events/${slug}/results`);
   const event = await getFinishedEventRecap(slug);
   const game = event?.games[0];
   if (!event || event.status !== "finished" || !game?.winningFaction) notFound();
+  const canManage = user.isAdmin || isNarrator(user, event);
+  const ai = canManage ? await loadAiSettings() : null;
 
   return (
     <EventResults
@@ -54,15 +64,26 @@ export default async function EventResultsPage({ params }: { params: Promise<{ s
             messageEn: action.messageEn,
             message: action.message,
           })),
-          votes: game.votes.map((vote) => ({
-            dayNumber: vote.dayNumber,
-            voteType: vote.voteType,
-            targetPlayerId: vote.targetPlayerId,
-            count: vote.count,
-          })),
-          zodiacRules: zodiacRulesFromSnapshot(game.scenarioSnapshot),
         }),
       )}
+      ai={{
+        gameId: game.id,
+        status: aiStale(game.aiStatus, game.aiRequestedAt) ? "stale" : game.aiStatus,
+        playerId: game.aiPlayerId,
+        reason: game.aiReason,
+        reasonFa: game.aiReasonFa,
+        model: game.aiModel,
+        error: canManage ? game.aiError : null,
+      }}
+      manage={
+        canManage
+            ? {
+              configured: Boolean(ai?.baseUrl && ai.model),
+              canAsk: user.isAdmin,
+              report: standaloneReport(gameReportInput({ ...game, event })),
+            }
+          : null
+      }
     />
   );
 }
