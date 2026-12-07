@@ -151,7 +151,8 @@ function swapRoles(seats: Seats, a?: string, b?: string) {
   to.faction = card.faction;
 }
 
-function dealtSeats(players: ScorePlayer[], actions: ScoreAction[]): Seats {
+/** Roles as dealt, undoing later face changes and Saul conversions recorded in the log. */
+export function dealtSeats(players: ScorePlayer[], actions: ScoreAction[]): Seats {
   const seats: Seats = new Map(
     players.map((player) => [player.id, { id: player.id, roleKey: player.roleKey, faction: player.faction, alive: true }]),
   );

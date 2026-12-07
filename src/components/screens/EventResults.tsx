@@ -1,24 +1,22 @@
 "use client";
 
-import { FactionPill, PageHeader, Panel, SeatAvatar, SectionTitle } from "@/components/ui";
+import { useEffect, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
+import { Button, FactionPill, Icon, Note, PageHeader, Panel, SeatAvatar, SectionTitle } from "@/components/ui";
 import { useLang } from "@/lib/lang";
 import { CopyLinkIcon } from "@/components/CopyLink";
+import { rerunAiJudgeAction } from "@/server/actions/ai";
 import { displayScenarioName } from "@/lib/briefing";
 import { stageName } from "@/lib/narratorCopy";
 import {
   formatGameDuration,
-  pickPlayerOfTheGame,
-  playLabelKey,
-  potgWhyKey,
   recapHighlights,
   recapTimeline,
   recapViaKey,
   type RecapAction,
   type RecapPlayer,
 } from "@/lib/gameRecap";
-import type { ScoreVote } from "@/lib/playerScore";
 import { asFaction, gameOverview } from "@/lib/stats";
-import type { ZodiacRules } from "@/lib/zodiac";
 
 type ResultsEvent = {
   slug: string;
@@ -34,9 +32,21 @@ type ResultsGame = {
   finishedAt: string | null;
   players: RecapPlayer[];
   actions: RecapAction[];
-  votes: ScoreVote[];
-  zodiacRules: ZodiacRules;
 };
+
+type ResultsAi = {
+  gameId: string;
+  /** null (never asked) | pending | stale (pending too long) | done | error */
+  status: string | null;
+  playerId: string | null;
+  reason: string | null;
+  reasonFa: string | null;
+  model: string | null;
+  error: string | null;
+};
+
+/** Report tools for admins and the game's narrators. Asking again is admin-only. */
+type ResultsManage = { configured: boolean; canAsk: boolean; report: string };
 
 const WINNER_STYLE = {
   citizen: "border-citizen/40 bg-citizen/10 text-citizen",
@@ -44,21 +54,35 @@ const WINNER_STYLE = {
   independent: "border-indie/40 bg-indie/10 text-indie",
 } as const;
 
-export function EventResults({ event, game }: { event: ResultsEvent; game: ResultsGame }) {
+export function EventResults({
+  event,
+  game,
+  ai,
+  manage,
+}: {
+  event: ResultsEvent;
+  game: ResultsGame;
+  ai: ResultsAi;
+  manage: ResultsManage | null;
+}) {
   const { lang, t, n, name, pick } = useLang();
+  const router = useRouter();
+  const thinking = ai.status === "pending";
+  useEffect(() => {
+    if (!thinking) return;
+    const id = window.setInterval(() => router.refresh(), 4000);
+    return () => window.clearInterval(id);
+  }, [thinking, router]);
   const winnerFaction = game.winningFaction ? asFaction(game.winningFaction) : undefined;
   const overview = gameOverview(game);
   const duration = formatGameDuration(game.startedAt, game.finishedAt, lang);
-  const potg = pickPlayerOfTheGame(game.players, game.winningFaction, game.actions, {
-    votes: game.votes,
-    zodiacRules: game.zodiacRules,
-  });
   const timeline = recapTimeline(game.actions);
   const highlights = recapHighlights(game.actions);
   const tableName = event.scenario ? displayScenarioName(event.scenario, event.slug, lang, event) : "";
   const byId = new Map(game.players.map((player) => [player.id, player]));
   const roleName = (player: RecapPlayer) => pick(player.roleName, player.roleNameEn);
-  const score = (value: number) => n(value.toFixed(1));
+  const aiPlayer = ai.status === "done" && ai.playerId ? byId.get(ai.playerId) : undefined;
+  const aiReason = lang === "fa" ? ai.reasonFa || ai.reason : ai.reason || ai.reasonFa;
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -82,42 +106,46 @@ export function EventResults({ event, game }: { event: ResultsEvent; game: Resul
         <Tile label={t("duration")} value={duration ? n(duration) : "—"} />
       </div>
 
-      {potg ? (
-        <Panel className="space-y-3">
-          <p className="text-sm font-bold text-accent">{t("playerOfTheGame")}</p>
+      {aiPlayer ? (
+        <Panel className="space-y-3 border-accent/40">
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-bold text-accent">{t("playerOfTheGame")}</p>
+            <span className="inline-flex items-center gap-1 rounded-full border border-accent/30 bg-accent/10 px-2.5 py-0.5 text-xs font-semibold text-accent">
+              <Icon name="star" className="h-3.5 w-3.5" />
+              {t("aiBadge")}
+            </span>
+          </div>
           <div className="flex items-center gap-3">
             <SeatAvatar
-              name={name(potg.player.user)}
-              seat={potg.player.seatNumber}
-              faction={asFaction(potg.player.faction)}
-              alive={potg.player.alive}
+              name={name(aiPlayer.user)}
+              seat={aiPlayer.seatNumber}
+              faction={asFaction(aiPlayer.faction)}
+              alive={aiPlayer.alive}
             />
             <div className="min-w-0">
-              <p className="text-xl font-bold leading-snug">{name(potg.player.user)}</p>
-              <p className="text-[15px] text-muted">{roleName(potg.player)}</p>
+              <p className="text-xl font-bold leading-snug">{name(aiPlayer.user)}</p>
+              <p className="text-[15px] text-muted">{roleName(aiPlayer)}</p>
             </div>
           </div>
-          <p className="text-[15px] leading-7 text-muted">{t(potgWhyKey(potg.why))}</p>
-          {potg.plays.length ? (
-            <ol className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-bg-elev">
-              {potg.plays.map((play, index) => {
-                const target = play.targetPlayerId ? byId.get(play.targetPlayerId) : undefined;
-                return (
-                  <li key={`${play.actionType}-${play.day}-${index}`} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                    <span className="min-w-0 truncate text-[15px]">
-                      {t("day")} {n(play.day)} · {t(playLabelKey(play.actionType))}
-                      {target && play.actionType !== "threat" ? ` ← ${name(target.user)}` : ""}
-                    </span>
-                    <span dir="ltr" className="shrink-0 font-semibold text-accent">
-                      +{score(play.points)}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
+          {aiReason ? (
+            <p dir="auto" className="text-[15px] leading-7">
+              {aiReason}
+            </p>
+          ) : null}
+          {ai.model ? (
+            <p className="text-xs text-muted">
+              <span dir="ltr">{ai.model}</span>
+            </p>
           ) : null}
         </Panel>
+      ) : thinking ? (
+        <Panel className="flex items-center gap-3">
+          <span className="h-3 w-3 shrink-0 animate-pulse rounded-full bg-accent" />
+          <p className="text-[15px] text-muted">{t("aiThinking")}</p>
+        </Panel>
       ) : null}
+
+      {manage ? <AiTools ai={ai} manage={manage} /> : null}
 
       <section className="space-y-2">
         <SectionTitle>{t("players")}</SectionTitle>
@@ -135,12 +163,7 @@ export function EventResults({ event, game }: { event: ResultsEvent; game: Resul
                     {won ? <span className="text-citizen"> · {t("won")}</span> : null}
                   </span>
                 </span>
-                <span className="flex shrink-0 flex-col items-end gap-1">
-                  {faction ? <FactionPill faction={faction} /> : null}
-                  <span className="text-xs text-muted">
-                    {t("potgScore")} {score(potg?.scores.get(player.id)?.total ?? 0)}
-                  </span>
-                </span>
+                {faction ? <FactionPill faction={faction} /> : null}
               </li>
             );
           })}
@@ -187,6 +210,73 @@ export function EventResults({ event, game }: { event: ResultsEvent; game: Resul
         </section>
       ) : null}
     </div>
+  );
+}
+
+function AiTools({ ai, manage }: { ai: ResultsAi; manage: ResultsManage }) {
+  const { t } = useLang();
+  const router = useRouter();
+  const [asking, startAsk] = useTransition();
+  const [notConfigured, setNotConfigured] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const failed = ai.status === "error" || ai.status === "stale";
+
+  return (
+    <section className="space-y-2">
+      {failed ? (
+        <Note tone="danger" title={t("aiFailed")}>
+          {ai.error ? (
+            <span dir="ltr" className="block break-words text-start text-sm">
+              {ai.error}
+            </span>
+          ) : null}
+        </Note>
+      ) : null}
+      {manage.canAsk && (!manage.configured || notConfigured) ? (
+        <p className="px-1 text-sm text-muted">{t("aiNotConfigured")}</p>
+      ) : null}
+      <div className="grid grid-cols-2 gap-2">
+        {manage.canAsk && manage.configured ? (
+          <Button
+            variant="secondary"
+            size="sm"
+            className="col-span-2"
+            disabled={asking || ai.status === "pending"}
+            onClick={() =>
+              startAsk(async () => {
+                const result = await rerunAiJudgeAction(ai.gameId);
+                setNotConfigured("error" in result && result.error === "notConfigured");
+                router.refresh();
+              })
+            }
+          >
+            <Icon name="star" className="h-4 w-4" />
+            {ai.status ? t("aiAskAgain") : t("aiAsk")}
+          </Button>
+        ) : null}
+        <Button
+          variant="secondary"
+          size="sm"
+          onClick={async () => {
+            await navigator.clipboard.writeText(manage.report);
+            setCopied(true);
+            window.setTimeout(() => setCopied(false), 1500);
+          }}
+        >
+          <Icon name={copied ? "check" : "copy"} className="h-4 w-4" />
+          {copied ? t("copied") : t("aiCopyReport")}
+        </Button>
+        <a
+          href={`/games/${ai.gameId}/report`}
+          target="_blank"
+          rel="noopener"
+          className="flex min-h-10 w-full items-center justify-center gap-2 rounded-2xl border border-line bg-raised px-4 text-sm font-semibold text-ink transition active:scale-[0.98]"
+        >
+          <Icon name="book" className="h-4 w-4" />
+          {t("aiOpenReport")}
+        </a>
+      </div>
+    </section>
   );
 }
 
