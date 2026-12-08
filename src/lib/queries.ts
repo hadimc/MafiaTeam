@@ -66,6 +66,10 @@ export async function listFinishedGames() {
     include: {
       event: { include: { narrators: true } },
       players: { include: { user: true } },
+      actions: {
+        where: { reversed: false, actionType: { in: ["faceChange", "saulConvert"] } },
+        orderBy: { createdAt: "asc" },
+      },
     },
     orderBy: { finishedAt: "desc" },
   });

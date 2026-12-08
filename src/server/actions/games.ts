@@ -670,7 +670,13 @@ export async function swapRolesAction(gameId: string, fromPlayerId: string, toPl
     `تغییر چهره: ${from.user.displayName} ↔ ${to.user.displayName}`,
     `Face-off: ${from.user.displayNameEn || from.user.displayName} ↔ ${to.user.displayNameEn || to.user.displayName}`,
     to.id,
-    JSON.stringify({ fromPlayerId: from.id, toPlayerId: to.id }),
+    JSON.stringify({
+      fromPlayerId: from.id,
+      toPlayerId: to.id,
+      // Leaver keeps this side for wins; the card they receive is for after they are out.
+      fromRole: roleCard(from),
+      toRole: roleCard(to),
+    }),
   );
   revalidateGame(gameId, game.event.slug);
 }

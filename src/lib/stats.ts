@@ -1,13 +1,23 @@
 import type { Faction } from "@/engine";
 
+export type FinishedGameAction = {
+  actionType: string;
+  targetPlayerId?: string | null;
+  metadata?: string | null;
+};
+
 export type FinishedGame = {
   winningFaction: string | null;
   event: { narrators: { userId: string }[] };
   players: {
+    id: string;
     userId: string;
     faction: string;
+    roleKey?: string;
     user: { displayName: string; displayNameEn: string };
   }[];
+  /** Role-changing actions (face-off, Saul). Used so face-off leavers keep the side they left with. */
+  actions?: FinishedGameAction[];
 };
 
 export type SideWins = { citizen: number; mafia: number; independent: number };
@@ -57,6 +67,79 @@ function bump(sides: SideWins, faction: string) {
   }
 }
 
+function actionMeta(action: { metadata?: string | null }): Record<string, unknown> {
+  try {
+    const value = JSON.parse(action.metadata || "{}");
+    return value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  } catch {
+    return {};
+  }
+}
+
+type RoleSnapshot = {
+  faction: string;
+  roleKey?: string;
+  roleName?: string;
+  roleNameEn?: string;
+};
+
+/**
+ * Role/side a player is scored on for wins and results.
+ * Someone who leaves and Face-offs keeps the card they had when they left; the card they receive is for after they are out.
+ */
+export function playedAs(
+  playerId: string,
+  players: { id: string; faction: string; roleKey?: string; roleName?: string; roleNameEn?: string }[],
+  actions: FinishedGameAction[] = [],
+): RoleSnapshot {
+  const player = players.find((row) => row.id === playerId);
+  if (!player) return { faction: "" };
+
+  const face = [...actions].reverse().find((action) => action.actionType === "faceChange");
+  if (!face) return player;
+
+  const meta = actionMeta(face);
+  const fromId = typeof meta.fromPlayerId === "string" ? meta.fromPlayerId : "";
+  const toId =
+    typeof meta.toPlayerId === "string" ? meta.toPlayerId : face.targetPlayerId || "";
+  if (!fromId || playerId !== fromId) return player;
+
+  const stored = meta.fromRole as RoleSnapshot | undefined;
+  if (stored?.faction) return stored;
+
+  // Older logs: undo later Saul converts, then read the living player's card (the leaver's old side).
+  const seats = new Map<string, RoleSnapshot>(
+    players.map((row) => [
+      row.id,
+      {
+        faction: row.faction,
+        roleKey: row.roleKey,
+        roleName: row.roleName,
+        roleNameEn: row.roleNameEn,
+      },
+    ]),
+  );
+  for (const action of [...actions].reverse()) {
+    if (action.actionType === "saulConvert" && action.targetPlayerId) {
+      const prev = actionMeta(action).prevRole as RoleSnapshot | undefined;
+      if (prev?.faction) seats.set(action.targetPlayerId, prev);
+      continue;
+    }
+    if (action.actionType === "faceChange") {
+      return seats.get(toId) || player;
+    }
+  }
+  return player;
+}
+
+export function scoringFaction(
+  playerId: string,
+  players: { id: string; faction: string; roleKey?: string; roleName?: string; roleNameEn?: string }[],
+  actions: FinishedGameAction[] = [],
+) {
+  return playedAs(playerId, players, actions).faction;
+}
+
 export function computeStats(
   games: FinishedGame[],
   meId: string,
@@ -80,6 +163,7 @@ export function computeStats(
     const winner = game.winningFaction;
     if (winner) bump(clubWins, winner);
     const narratorSet = new Set(game.event.narrators.map((n) => n.userId));
+    const actions = game.actions ?? [];
 
     for (const player of game.players) {
       if (narratorSet.has(player.userId)) continue;
@@ -93,9 +177,10 @@ export function computeStats(
         winsBySide: { ...EMPTY_SIDES },
       };
       row.played += 1;
-      if (winner && player.faction === winner) {
+      const side = scoringFaction(player.id, game.players, actions);
+      if (winner && side === winner) {
         row.wins += 1;
-        bump(row.winsBySide, player.faction);
+        bump(row.winsBySide, side);
       }
       byUser.set(player.userId, row);
     }
