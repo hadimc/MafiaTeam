@@ -119,6 +119,7 @@ test("judge prompt is grounded in the game and asks for JSON", () => {
   assert.match(prompt, /The Mafia side won\./);
   assert.match(prompt, /You are an impartial judge/);
   assert.match(prompt, /## Fairness rules/);
+  assert.match(prompt, /\*\*Opportunity cost:\*\* .*Performing an available action does not automatically deserve credit\./);
   assert.match(prompt, /Do not inherently favor any particular role, ability, action, or exit card\./);
   assert.match(prompt, /Consider every player, including eliminated players and players from the losing side\./);
   assert.doesNotMatch(prompt, /Player of the game: /);
