@@ -22,7 +22,17 @@ import type { SessionUser } from "@/lib/auth";
 import { joinEventAction, leaveEventAction } from "@/server/actions/events";
 import { pullDashboardAction } from "@/server/actions/live";
 import { useLivePull } from "@/lib/live";
-import { asFaction, eventLane, gameOverview, isJoinable, rolesDealt, type SideWins } from "@/lib/stats";
+import {
+  asFaction,
+  eventLane,
+  gameOverview,
+  isJoinable,
+  rolesDealt,
+  sortRankings,
+  winRatio,
+  type RankingSort,
+  type SideWins,
+} from "@/lib/stats";
 
 type Person = { displayName: string; displayNameEn: string };
 
@@ -287,37 +297,50 @@ function Stat({ label, value, tone = "text-ink" }: { label: string; value: strin
 
 export function RankingsView({ userId, table }: { userId: string; table: PlayerRecord[] }) {
   const { t, n, fa } = useLang();
+  const [sort, setSort] = useState<RankingSort>("ratio");
+  const ranked = sortRankings(table, sort);
   return (
     <div className="flex flex-1 flex-col gap-4">
-      <PageHeader title={t("rankings")} sub={t("rankingsSub")} />
+      <PageHeader title={t("rankings")} sub={sort === "ratio" ? t("rankingsSub") : t("rankingsSubWins")} />
       {table.length === 0 ? <EmptyState icon="trophy">{t("noPastNights")}</EmptyState> : null}
       {table.length ? (
-        <ol className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
-          {table.map((row, i) => {
-            const label = (fa ? row.nameFa : row.name) || row.name;
-            const mine = row.userId === userId;
-            return (
-              <li key={row.userId} className={`flex min-h-16 items-center gap-3 px-4 py-2.5 ${mine ? "bg-accent/10" : ""}`}>
-                <span
-                  className={`w-7 shrink-0 text-center text-lg font-bold ${i < 3 ? "text-accent" : "text-muted"}`}
-                >
-                  {n(i + 1)}
-                </span>
-                <SeatAvatar name={label} size="sm" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{label}</span>
-                  <span className="block text-sm text-muted">
-                    {n(row.played)} {t("gamesWord")}
+        <>
+          <Segmented
+            value={sort}
+            onChange={setSort}
+            options={[
+              { value: "ratio", label: t("rankingByRatio") },
+              { value: "wins", label: t("rankingByWins") },
+            ]}
+          />
+          <ol className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
+            {ranked.map((row, i) => {
+              const label = (fa ? row.nameFa : row.name) || row.name;
+              const mine = row.userId === userId;
+              const ratio = Math.round(winRatio(row) * 100);
+              return (
+                <li key={row.userId} className={`flex min-h-16 items-center gap-3 px-4 py-2.5 ${mine ? "bg-accent/10" : ""}`}>
+                  <span
+                    className={`w-7 shrink-0 text-center text-lg font-bold ${i < 3 ? "text-accent" : "text-muted"}`}
+                  >
+                    {n(i + 1)}
                   </span>
-                </span>
-                <span className="shrink-0 text-end">
-                  <span className="block text-lg font-bold">{n(row.wins)}</span>
-                  <span className="block text-xs text-muted">{t("wins")}</span>
-                </span>
-              </li>
-            );
-          })}
-        </ol>
+                  <SeatAvatar name={label} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-semibold">{label}</span>
+                    <span className="block text-sm text-muted">
+                      {n(row.wins)} / {n(row.played)} {t("gamesWord")}
+                    </span>
+                  </span>
+                  <span className="shrink-0 text-end">
+                    <span className="block text-lg font-bold">{sort === "ratio" ? `${n(ratio)}%` : n(row.wins)}</span>
+                    <span className="block text-xs text-muted">{sort === "ratio" ? t("winRate") : t("wins")}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </>
       ) : null}
     </div>
   );

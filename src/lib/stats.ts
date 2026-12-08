@@ -21,7 +21,35 @@ export type PlayerRecord = {
   winsBySide: SideWins;
 };
 
+export type RankingSort = "ratio" | "wins";
+
 const EMPTY_SIDES: SideWins = { citizen: 0, mafia: 0, independent: 0 };
+
+export function winRatio(row: { wins: number; played: number }) {
+  return row.played > 0 ? row.wins / row.played : 0;
+}
+
+/** Rank by win rate (wins ÷ games played as a player) or by total wins. */
+export function sortRankings<T extends { wins: number; played: number; name: string }>(
+  rows: T[],
+  sort: RankingSort,
+) {
+  return [...rows].sort((a, b) => {
+    if (sort === "wins") {
+      if (b.wins !== a.wins) return b.wins - a.wins;
+      const aLosses = a.played - a.wins;
+      const bLosses = b.played - b.wins;
+      if (aLosses !== bLosses) return aLosses - bLosses;
+      return a.name.localeCompare(b.name);
+    }
+    const aRatio = winRatio(a);
+    const bRatio = winRatio(b);
+    if (bRatio !== aRatio) return bRatio - aRatio;
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    if (b.played !== a.played) return b.played - a.played;
+    return a.name.localeCompare(b.name);
+  });
+}
 
 function bump(sides: SideWins, faction: string) {
   if (faction === "citizen" || faction === "mafia" || faction === "independent") {
@@ -73,13 +101,7 @@ export function computeStats(
     }
   }
 
-  const table = [...byUser.values()].sort((a, b) => {
-    if (b.wins !== a.wins) return b.wins - a.wins;
-    const aLosses = a.played - a.wins;
-    const bLosses = b.played - b.wins;
-    if (aLosses !== bLosses) return aLosses - bLosses;
-    return a.name.localeCompare(b.name);
-  });
+  const table = sortRankings([...byUser.values()], "ratio");
   const me = byUser.get(meId) ?? {
     userId: meId,
     name: "",
