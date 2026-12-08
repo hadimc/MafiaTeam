@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { computeStats, sortRankings, winRatio, type FinishedGame } from "./stats";
+import {
+  computeStats,
+  playedAs,
+  scoringFaction,
+  sortRankings,
+  winRatio,
+  type FinishedGame,
+} from "./stats";
 
 test("winRatio is wins divided by games played", () => {
   assert.equal(winRatio({ wins: 2, played: 4 }), 0.5);
@@ -29,17 +36,17 @@ test("computeStats skips narrators and ranks by win rate", () => {
       winningFaction: "citizen",
       event: { narrators: [{ userId: "host" }] },
       players: [
-        { userId: "host", faction: "citizen", user: { displayName: "Host", displayNameEn: "Host" } },
-        { userId: "a", faction: "citizen", user: { displayName: "آ", displayNameEn: "A" } },
-        { userId: "b", faction: "mafia", user: { displayName: "ب", displayNameEn: "B" } },
+        { id: "p-host", userId: "host", faction: "citizen", user: { displayName: "Host", displayNameEn: "Host" } },
+        { id: "p-a", userId: "a", faction: "citizen", user: { displayName: "آ", displayNameEn: "A" } },
+        { id: "p-b", userId: "b", faction: "mafia", user: { displayName: "ب", displayNameEn: "B" } },
       ],
     },
     {
       winningFaction: "mafia",
       event: { narrators: [{ userId: "host" }] },
       players: [
-        { userId: "a", faction: "mafia", user: { displayName: "آ", displayNameEn: "A" } },
-        { userId: "b", faction: "mafia", user: { displayName: "ب", displayNameEn: "B" } },
+        { id: "p-a2", userId: "a", faction: "mafia", user: { displayName: "آ", displayNameEn: "A" } },
+        { id: "p-b2", userId: "b", faction: "mafia", user: { displayName: "ب", displayNameEn: "B" } },
       ],
     },
   ];
@@ -53,4 +60,54 @@ test("computeStats skips narrators and ranks by win rate", () => {
   assert.equal(table[0].wins, 2);
   assert.equal(table[0].played, 2);
   assert.equal(table.find((row) => row.userId === "b")?.wins, 1);
+});
+
+test("face-off leaver keeps the side they left with for wins", () => {
+  const players = [
+    {
+      id: "out",
+      userId: "out",
+      faction: "mafia",
+      roleKey: "godfather",
+      roleName: "پدرخوانده",
+      roleNameEn: "Godfather",
+      user: { displayName: "Out", displayNameEn: "Out" },
+    },
+    {
+      id: "in",
+      userId: "in",
+      faction: "citizen",
+      roleKey: "villager",
+      roleName: "شهر ساده",
+      roleNameEn: "Citizen",
+      user: { displayName: "In", displayNameEn: "In" },
+    },
+  ];
+  const withMeta = [
+    {
+      actionType: "faceChange",
+      targetPlayerId: "in",
+      metadata: JSON.stringify({
+        fromPlayerId: "out",
+        toPlayerId: "in",
+        fromRole: { faction: "citizen", roleKey: "villager", roleName: "شهر ساده", roleNameEn: "Citizen" },
+        toRole: { faction: "mafia", roleKey: "godfather", roleName: "پدرخوانده", roleNameEn: "Godfather" },
+      }),
+    },
+  ];
+  assert.equal(scoringFaction("out", players, withMeta), "citizen");
+  assert.equal(scoringFaction("in", players, withMeta), "citizen");
+  assert.equal(playedAs("out", players, withMeta).roleNameEn, "Citizen");
+
+  // Older logs without fromRole: reconstruct from the living player's current card.
+  const legacy = [{ actionType: "faceChange", targetPlayerId: "in", metadata: JSON.stringify({ fromPlayerId: "out", toPlayerId: "in" }) }];
+  assert.equal(scoringFaction("out", players, legacy), "citizen");
+
+  const { me } = computeStats(
+    [{ winningFaction: "citizen", event: { narrators: [] }, players, actions: withMeta }],
+    "out",
+  );
+  assert.equal(me.wins, 1);
+  assert.equal(me.winsBySide.citizen, 1);
+  assert.equal(me.winsBySide.mafia, 0);
 });

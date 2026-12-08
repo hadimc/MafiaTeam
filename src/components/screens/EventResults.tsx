@@ -16,7 +16,7 @@ import {
   type RecapAction,
   type RecapPlayer,
 } from "@/lib/gameRecap";
-import { asFaction, gameOverview } from "@/lib/stats";
+import { asFaction, gameOverview, playedAs } from "@/lib/stats";
 
 type ResultsEvent = {
   slug: string;
@@ -151,15 +151,17 @@ export function EventResults({
         <SectionTitle>{t("players")}</SectionTitle>
         <ol className="divide-y divide-line overflow-hidden rounded-3xl border border-line bg-card">
           {game.players.map((player) => {
-            const faction = asFaction(player.faction);
-            const won = Boolean(game.winningFaction && player.faction === game.winningFaction);
+            const card = playedAs(player.id, game.players, game.actions);
+            const faction = asFaction(card.faction);
+            const won = Boolean(game.winningFaction && card.faction === game.winningFaction);
+            const label = pick(card.roleName || player.roleName, card.roleNameEn || player.roleNameEn);
             return (
               <li key={player.id} className="flex min-h-16 items-center gap-3 px-4 py-2.5">
                 <SeatAvatar name={name(player.user)} seat={player.seatNumber} faction={faction} alive={player.alive} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className={`block truncate font-semibold ${player.alive ? "" : "text-muted"}`}>{name(player.user)}</span>
                   <span className="block truncate text-sm text-muted">
-                    {roleName(player)}
+                    {label}
                     {won ? <span className="text-citizen"> · {t("won")}</span> : null}
                   </span>
                 </span>
