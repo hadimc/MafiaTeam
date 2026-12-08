@@ -127,6 +127,21 @@ test("judge prompt is grounded in the game and asks for JSON", () => {
   assert.doesNotMatch(prompt, /Matador/);
 });
 
+test("judge prompt scores only the roles in the game", () => {
+  const prompt = buildJudgeSystemPrompt(input([]));
+  assert.match(prompt, /\| Role \| Action \| Outcome \| Score \|\n\| --- \| --- \| --- \| --- \|/);
+  assert.match(prompt, /\| Leon \| Shoot \| Citizen targeted; Leon eliminated \| -2 \|/);
+  assert.match(prompt, /\| Dr\. Watson \| Save \| Citizen successfully saved \| \+1 \|/);
+  assert.match(prompt, /\| Mafia \| Shoot \| Citizen eliminated \| \+0\.5 \|/);
+  assert.match(prompt, /\| Godfather \| Sixth Sense \| Incorrect role guessed \| -0\.5 \|/);
+  assert.match(prompt, /\| Citizen \| Face-off \| Swaps with Mafia \| \+1 \|/);
+  for (const absent of ["Detective", "Zodiac", "Jack", "Mayor", "Gun holder", "Beautiful Mind", "Swaps with Independent"]) {
+    assert.doesNotMatch(prompt, new RegExp(`\\| ${absent}|${absent} \\|`), absent);
+  }
+  assert.match(prompt, /## Tiebreakers[\s\S]*6\. Lowest seat number\./);
+  assert.match(prompt, /Select the player with the highest total net score, using the tiebreakers/);
+});
+
 test("parseJudgeReply reads plain, fenced and reasoning-prefixed JSON", () => {
   assert.deepEqual(parseJudgeReply('{"seat": 4, "name": "Player D", "reason": "Kept the town alive.", "reasonFa": "شهر را زنده نگه داشت."}', players), {
     playerId: "d",
