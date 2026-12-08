@@ -117,13 +117,11 @@ test("judge prompt is grounded in the game and asks for JSON", () => {
   const prompt = buildJudgeSystemPrompt(input([]));
   assert.match(prompt, /"Godfather" setup with 4 players: Godfather \(Mafia\), Dr\. Watson \(Citizen\), Leon \(Citizen\), Citizen \(Citizen\)\./);
   assert.match(prompt, /The Mafia side won\./);
-  assert.match(prompt, /examples of that idea, not a closed list/);
-  assert.match(prompt, /Player of the game: Dr\. Watson/);
-  assert.match(prompt, /Player of the game: the Detective/);
-  assert.match(prompt, /sacrificed their seat shaped the game even though they are already out/);
-  assert.match(prompt, /Player of the game: that Citizen/);
-  assert.match(prompt, /Player of the game: Jack/);
-  assert.match(prompt, /samples of that same rule, not the only ways/);
+  assert.match(prompt, /You are an impartial judge/);
+  assert.match(prompt, /## Fairness rules/);
+  assert.match(prompt, /Do not inherently favor any particular role, ability, action, or exit card\./);
+  assert.match(prompt, /Consider every player, including eliminated players and players from the losing side\./);
+  assert.doesNotMatch(prompt, /Player of the game: /);
   assert.match(prompt, /"seat": <seat number>/);
   assert.doesNotMatch(prompt, /Matador/);
 });
