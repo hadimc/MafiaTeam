@@ -57,13 +57,17 @@ export default async function PlatformPage() {
     },
   });
 
-  const membershipPeaks = await prisma.groupMembership.groupBy({
-    by: ["groupId"],
-    _max: { createdAt: true },
+  // Avoid Prisma groupBy(_max DateTime) on SQLite — it returns unparseable timestamps.
+  const membershipDates = await prisma.groupMembership.findMany({
+    select: { groupId: true, createdAt: true },
   });
-  const lastMemberAt = new Map(
-    membershipPeaks.map((row) => [row.groupId, row._max.createdAt] as const),
-  );
+  const lastMemberAt = new Map<string, Date>();
+  for (const row of membershipDates) {
+    const prev = lastMemberAt.get(row.groupId);
+    if (!prev || row.createdAt.getTime() > prev.getTime()) {
+      lastMemberAt.set(row.groupId, row.createdAt);
+    }
+  }
 
   return (
     <div className="flex flex-1 flex-col gap-4 py-2">
