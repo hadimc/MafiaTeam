@@ -1,0 +1,22 @@
+{
+  "name": "mafiabazi-mobile",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "pages": "node write-shell-pages.mjs",
+    "sync": "node write-shell-pages.mjs && cap sync ios",
+    "ios": "node write-shell-pages.mjs && cap sync ios && cap run ios --target \"iPhone 17\""
+  },
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "9.0.0",
+    "@capacitor-community/text-to-speech": "9.0.0",
+    "@capacitor/app": "9.0.2",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/ios": "9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0",
+    "typescript": "^5"
+  }
+}

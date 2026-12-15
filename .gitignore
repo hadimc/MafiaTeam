@@ -59,3 +59,6 @@ next-env.d.ts
 /temp
 /.tmp-repro
 agent-transcripts
+
+# Capacitor shell dependencies
+/mobile/node_modules
