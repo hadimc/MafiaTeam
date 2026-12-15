@@ -3,7 +3,6 @@ import { requireUser } from "@/lib/auth";
 import { listEnabledMembers, listEvents, listFinishedGames } from "@/lib/queries";
 import { computeStats } from "@/lib/stats";
 import { DashboardView } from "@/components/screens/DashboardView";
-import { GroupSwitcherBar } from "@/components/GroupSwitcherBar";
 import { Button } from "@/components/ui";
 import { prisma } from "@/lib/db";
 
@@ -37,13 +36,10 @@ export default async function DashboardPage() {
   ]);
   const stats = computeStats(finished, user.id, members);
   return (
-    <>
-      <GroupSwitcherBar user={user} label="گروه" />
-      <DashboardView
-        user={user}
-        events={JSON.parse(JSON.stringify(events))}
-        stats={JSON.parse(JSON.stringify(stats))}
-      />
-    </>
+    <DashboardView
+      user={user}
+      events={JSON.parse(JSON.stringify(events))}
+      stats={JSON.parse(JSON.stringify(stats))}
+    />
   );
 }

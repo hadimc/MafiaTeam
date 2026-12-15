@@ -12,14 +12,17 @@ type Tab = { href: string; icon: IconName; label: string; match: (path: string) 
 export function AppShell({
   children,
   user,
+  groupBar,
 }: {
   children: React.ReactNode;
   user: SessionUser | null;
+  groupBar?: React.ReactNode;
 }) {
   const { t } = useLang();
   const path = usePathname();
   const fullScreen = path.startsWith("/games/");
   const showTabs = Boolean(user) && !fullScreen;
+  const showGroupBar = Boolean(user && groupBar && !fullScreen);
 
   const tabs: Tab[] = [
     {
@@ -51,6 +54,7 @@ export function AppShell({
             showTabs ? "pb-28" : fullScreen ? "" : "pb-8"
           }`}
         >
+          {showGroupBar ? groupBar : null}
           {children}
         </main>
       </div>

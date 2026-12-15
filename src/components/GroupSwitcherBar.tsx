@@ -1,28 +1,46 @@
 import { prisma } from "@/lib/db";
 import type { SessionUser } from "@/lib/auth";
+import type { Lang } from "@/lib/i18n";
 import { GroupSwitcher } from "@/components/GroupSwitcher";
 
-/** Server wrapper: loads memberships and shows switcher only for 2+ Groups. */
+/** Shows the active Group after sign-in. Switcher only when the user has 2+ Groups. */
 export async function GroupSwitcherBar({
   user,
   label,
+  lang,
 }: {
   user: SessionUser;
   label: string;
+  lang: Lang;
 }) {
+  if (!user.activeGroupId) return null;
+
   const memberships = await prisma.groupMembership.findMany({
     where: { userId: user.id },
     include: { group: { select: { id: true, name: true, nameEn: true } } },
     orderBy: { createdAt: "asc" },
   });
-  if (memberships.length < 2) return null;
+  if (!memberships.length) return null;
+
+  const groups = memberships.map((m) => m.group);
+  const active = groups.find((g) => g.id === user.activeGroupId) ?? groups[0];
+  const title =
+    lang === "fa"
+      ? active.name.trim() || active.nameEn
+      : active.nameEn.trim() || active.name;
+
+  if (groups.length >= 2) {
+    return (
+      <div className="mb-3 border-b border-line pb-3">
+        <GroupSwitcher label={label} activeGroupId={user.activeGroupId} groups={groups} />
+      </div>
+    );
+  }
+
   return (
-    <div className="mb-3 px-1">
-      <GroupSwitcher
-        label={label}
-        activeGroupId={user.activeGroupId}
-        groups={memberships.map((m) => m.group)}
-      />
+    <div className="mb-3 flex items-center justify-between gap-3 border-b border-line pb-3 px-1">
+      <span className="shrink-0 text-sm font-semibold text-muted">{label}</span>
+      <span className="min-w-0 truncate text-end text-[15px] font-semibold text-ink">{title}</span>
     </div>
   );
 }

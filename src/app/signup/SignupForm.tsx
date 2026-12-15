@@ -28,7 +28,7 @@ export function SignupForm({ siteKey, bypass }: { siteKey: string; bypass: boole
     <div className="flex flex-1 flex-col gap-6 py-4">
       <div className="text-center">
         <BrandMark className="mx-auto mb-5 h-16 w-16" />
-        <h1 className="text-3xl font-bold text-ink">{t("signup")}</h1>
+        <h1 className="text-3xl font-bold text-ink">{t("createMafiaGroup")}</h1>
         <p className="mt-2 text-[15px] text-muted">{t("signupHint")}</p>
       </div>
       <form action={action} className="space-y-4">
@@ -53,7 +53,7 @@ export function SignupForm({ siteKey, bypass }: { siteKey: string; bypass: boole
         {state?.error === "rate" ? <Note tone="danger">{t("rateLimited")}</Note> : null}
         {state?.error === "missing" ? <Note tone="danger">{t("signupMissing")}</Note> : null}
         <Button type="submit" size="lg" disabled={pending}>
-          {t("signup")}
+          {t("createMafiaGroup")}
         </Button>
         <p className="text-center text-[15px]">
           <Link href="/login" className="font-semibold text-accent">

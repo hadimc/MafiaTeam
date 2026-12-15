@@ -5,9 +5,13 @@ export const dictionary = {
   tagline: { fa: "شب مافیا، بدون کاغذ", en: "Host, deal, and moderate live Mafia nights" },
   login: { fa: "ورود", en: "Sign in" },
   signup: { fa: "ثبت‌نام", en: "Sign up" },
+  createMafiaGroup: {
+    fa: "گروه مافیای خودت را بساز",
+    en: "Create your mafia group",
+  },
   signupHint: {
-    fa: "حساب بساز، بعد گروه بساز یا منتظر دعوت بمان",
-    en: "Create an account, then start a Group or wait for an invite",
+    fa: "حساب بساز و گروه مافیای خودت را راه بینداز",
+    en: "Create an account and start your own mafia group",
   },
   signupTaken: { fa: "این ایمیل یا نام کاربری گرفته شده", en: "Email or username already taken" },
   signupMissing: { fa: "همه فیلدهای لازم را پر کن (رمز حداقل ۸ کاراکتر)", en: "Fill required fields (password at least 8 characters)" },

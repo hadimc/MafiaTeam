@@ -13,7 +13,13 @@ import { issueToken, uniqueUsername, verifyUrl, consumeToken } from "@/lib/token
 
 export type AuthState = { error?: string } | null;
 export type ForgotState = { error?: string; sent?: boolean } | null;
-export type SignupState = { error?: string; sent?: boolean } | null;
+export type SignupState = { error?: string; sent?: boolean; verified?: boolean } | null;
+
+/** Local/dev: skip email verification. Production always requires it unless SKIP_EMAIL_VERIFY=1. */
+function skipEmailVerification() {
+  if (process.env.SKIP_EMAIL_VERIFY === "1") return true;
+  return process.env.NODE_ENV !== "production";
+}
 
 const RESET_COOLDOWN_MS = 60_000;
 
@@ -129,6 +135,7 @@ export async function signupAction(
   });
   if (existing) return { error: "taken" };
 
+  const verifiedNow = skipEmailVerification();
   const user = await prisma.user.create({
     data: {
       username,
@@ -137,22 +144,25 @@ export async function signupAction(
       displayNameEn,
       passwordHash: bcrypt.hashSync(password, 10),
       enabled: true,
-      emailVerifiedAt: null,
+      emailVerifiedAt: verifiedNow ? new Date() : null,
     },
   });
 
-  const token = await issueToken(user.id, "verify", 48);
-  const url = verifyUrl(token);
-  const mail = await sendMail({
-    to: email,
-    subject: "Verify your MafiaTeam email",
-    text: `Verify your email for MafiaTeam:\n${url}\nThis link expires in 48 hours.`,
-  });
-  if (!mail.delivered && process.env.NODE_ENV !== "production") {
-    console.info("[auth] verify URL (dev only):", url);
+  if (!verifiedNow) {
+    const token = await issueToken(user.id, "verify", 48);
+    const url = verifyUrl(token);
+    const mail = await sendMail({
+      to: email,
+      subject: "Verify your MafiaTeam email",
+      text: `Verify your email for MafiaTeam:\n${url}\nThis link expires in 48 hours.`,
+    });
+    if (!mail.delivered && process.env.NODE_ENV !== "production") {
+      console.info("[auth] verify URL (dev only):", url);
+    }
   }
 
   await setSession({ id: user.id, activeGroupId: null });
+  if (verifiedNow) redirect("/groups/new");
   return { sent: true };
 }
 

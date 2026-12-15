@@ -4,6 +4,7 @@ import { Vazirmatn } from "next/font/google";
 import { LangProvider } from "@/lib/lang";
 import { LANG_COOKIE, readLangCookie } from "@/lib/i18n";
 import { AppShell } from "@/components/AppShell";
+import { GroupSwitcherBar } from "@/components/GroupSwitcherBar";
 import { getSessionUser } from "@/lib/auth";
 import "./globals.css";
 
@@ -27,6 +28,14 @@ export const viewport: Viewport = {
 export default async function RootLayout({ children }: LayoutProps<"/">) {
   const [user, store] = await Promise.all([getSessionUser(), cookies()]);
   const lang = readLangCookie(store.get(LANG_COOKIE)?.value);
+  const groupBar =
+    user?.activeGroupId ? (
+      <GroupSwitcherBar
+        user={user}
+        lang={lang}
+        label={lang === "fa" ? "گروه" : "Group"}
+      />
+    ) : null;
   return (
     <html
       lang={lang}
@@ -36,7 +45,9 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full">
         <LangProvider lang={lang}>
-          <AppShell user={user}>{children}</AppShell>
+          <AppShell user={user} groupBar={groupBar}>
+            {children}
+          </AppShell>
         </LangProvider>
       </body>
     </html>

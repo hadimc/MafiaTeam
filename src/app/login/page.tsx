@@ -39,22 +39,29 @@ function LoginForm() {
           </Field>
           {state?.error === "disabled" ? (
             <Note tone="danger">{t("accountDisabled")}</Note>
+          ) : state?.error === "rate" ? (
+            <Note tone="danger">{t("rateLimited")}</Note>
           ) : state?.error ? (
             <Note tone="danger">{t("invalidLogin")}</Note>
           ) : null}
           <Button type="submit" size="lg" disabled={pending}>
             {t("login")}
           </Button>
-          <p className="text-center text-[15px]">
-            <Link href="/signup" className="font-semibold text-accent">
-              {t("signup")}
-            </Link>
-            {" · "}
-            <Link href="/forgot" className="font-semibold text-accent">
+        </form>
+
+        <div className="space-y-3 text-center">
+          <Link
+            href="/signup"
+            className="block rounded-2xl border border-line bg-raised px-4 py-3.5 text-[15px] font-semibold text-ink"
+          >
+            {t("createMafiaGroup")}
+          </Link>
+          <p className="text-[15px]">
+            <Link href="/forgot" className="text-muted underline-offset-2 hover:text-accent hover:underline">
               {t("forgotPassword")}
             </Link>
           </p>
-        </form>
+        </div>
       </div>
     </div>
   );
