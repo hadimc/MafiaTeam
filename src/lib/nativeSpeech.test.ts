@@ -95,6 +95,24 @@ test("a partial after stopListening is ignored", async () => {
   assert.deepEqual(heard, []);
 });
 
+test("a partial after start fails is ignored", async () => {
+  const fake = plugins({
+    speech: {
+      start: async () => {
+        throw new Error("start failed");
+      },
+    },
+  });
+  const heard: string[] = [];
+  const reasons: string[] = [];
+  const engine = createNativeSpeech(fake);
+  const ok = await engine.listen("en", (text) => heard.push(text), (reason) => reasons.push(reason));
+  fake.emit("too late");
+  assert.equal(ok, false);
+  assert.deepEqual(reasons, ["failed"]);
+  assert.deepEqual(heard, []);
+});
+
 test("speak skips a missing voice", async () => {
   let spoken = false;
   const fake = plugins({

@@ -88,6 +88,7 @@ export function createNativeSpeech(plugins: { speech: SpeechPlugin; tts: TtsPlug
         });
         return true;
       } catch {
+        await stopListening();
         onError("failed");
         return false;
       }
