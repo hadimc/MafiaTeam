@@ -28,7 +28,7 @@ export const dictionary = {
   },
   continue: { fa: "ادامه", en: "Continue" },
   group: { fa: "گروه", en: "Group" },
-  groupName: { fa: "نام گروه", en: "Group name" },
+  groupName: { fa: "نام", en: "Name" },
   groupNameEn: { fa: "نام انگلیسی گروه", en: "Group name (English)" },
   createGroup: { fa: "ساخت گروه", en: "Create Group" },
   noGroupTitle: { fa: "هنوز گروهی نداری", en: "You’re not in a Group yet" },

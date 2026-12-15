@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/lang";
-import { Button, Field, ListGroup, ListRow, Note, PasswordField, SeatAvatar, Segmented, Sheet, fieldClass } from "@/components/ui";
+import { Button, Field, ListGroup, ListRow, Note, PasswordField, SeatAvatar, Sheet, fieldClass } from "@/components/ui";
 import { logoutAction } from "@/server/actions/auth";
 import { updateMyEmailAction, updateMyPasswordAction, updateMyProfileAction } from "@/server/actions/users";
 
@@ -15,7 +15,7 @@ type Profile = {
 };
 
 export function SettingsView({ profile }: { profile: Profile }) {
-  const { t, lang, name, setLang } = useLang();
+  const { t, name } = useLang();
   const router = useRouter();
   const [sheet, setSheet] = useState<null | "name" | "email" | "password">(null);
   const [error, setError] = useState<string | null>(null);
@@ -46,18 +46,6 @@ export function SettingsView({ profile }: { profile: Profile }) {
       </header>
 
       {saved ? <Note tone="ok">{saved}</Note> : null}
-
-      <section className="space-y-2">
-        <p className="px-1 text-sm font-semibold text-muted">{t("language")}</p>
-        <Segmented
-          value={lang}
-          onChange={setLang}
-          options={[
-            { value: "fa", label: "فارسی" },
-            { value: "en", label: "English" },
-          ]}
-        />
-      </section>
 
       <ListGroup>
         <ListRow icon="book" label={t("houseRules")} href="/rules" />

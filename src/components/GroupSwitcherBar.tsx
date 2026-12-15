@@ -24,10 +24,11 @@ export async function GroupSwitcherBar({
 
   const groups = memberships.map((m) => m.group);
   const active = groups.find((g) => g.id === user.activeGroupId) ?? groups[0];
+  // Always show the human Group name — never the internal id.
   const title =
-    lang === "fa"
-      ? active.name.trim() || active.nameEn
-      : active.nameEn.trim() || active.name;
+    (lang === "fa"
+      ? active.name.trim() || active.nameEn.trim()
+      : active.nameEn.trim() || active.name.trim()) || "Group";
 
   if (groups.length >= 2) {
     return (

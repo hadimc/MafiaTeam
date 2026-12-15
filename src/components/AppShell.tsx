@@ -21,8 +21,16 @@ export function AppShell({
   const { t } = useLang();
   const path = usePathname();
   const fullScreen = path.startsWith("/games/");
-  const showTabs = Boolean(user) && !fullScreen;
-  const showGroupBar = Boolean(user && groupBar && !fullScreen);
+  const authPath =
+    path === "/login" ||
+    path === "/signup" ||
+    path === "/forgot" ||
+    path.startsWith("/invite/") ||
+    path.startsWith("/reset/") ||
+    path.startsWith("/verify/");
+  const showTabs = Boolean(user) && !fullScreen && !authPath;
+  // Group is only known after sign-in, and only inside the app — never on auth screens.
+  const showGroupBar = Boolean(user && groupBar && !fullScreen && !authPath);
 
   const tabs: Tab[] = [
     {

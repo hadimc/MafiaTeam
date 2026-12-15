@@ -29,7 +29,7 @@ export function GroupSwitcher({
       >
         {groups.map((g) => (
           <option key={g.id} value={g.id}>
-            {g.nameEn || g.name}
+            {g.nameEn?.trim() || g.name.trim() || "Group"}
           </option>
         ))}
       </select>
