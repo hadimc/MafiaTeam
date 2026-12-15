@@ -8,6 +8,18 @@
 
 Turn MafiaTeam from a single club into a multi-group platform so anyone can sign up, create a Group, become its admin, and invite players. Existing club data becomes one Group: **مافیا بازان قهار**. The web app remains the source of truth and should stay API-friendly for a future mobile client.
 
+## Existing-user UX (hard constraint)
+
+**Regular members and Group admins of مافیا بازان قهار who only belong to that one Group must see essentially the same UI/UX as today.**
+
+- Login → land on the familiar dashboard / flows (no forced Group picker)
+- One membership → auto-select that Group; **do not** show a Group dropdown until the user has 2+ Groups
+- Member screens (events, role reveal, narrator, rankings, profile) keep the same shape and navigation
+- Group admin screens stay the same product surface (users, events, scenarios, rules, AI); only the security model behind them changes (`requireGroupAdmin` + `groupId` scope)
+- New surfaces (open signup, create Group, Group switcher, platform super-admin) must not interrupt the single-Group incumbent path
+
+Small, non-blocking additions are OK only if they don’t change the primary flows (e.g. an optional Group name in settings). Do not redesign chrome, reorder the member dashboard, or add multi-Group friction for one-Group users.
+
 ## Non-goals (v1)
 
 - Subdomains or `/o/[slug]/...` URL prefixes
@@ -32,6 +44,7 @@ Turn MafiaTeam from a single club into a multi-group platform so anyone can sign
 | Login | No captcha; rate-limited |
 | Captcha vendor | Cloudflare Turnstile (or env-configurable equivalent) |
 | Hosting | Keep **Fly.io** single app + SQLite volume (no Postgres for v1) |
+| Incumbent UX | Single-Group existing users: **no meaningful UI/UX change** |
 
 ## Deployment (Fly.io)
 
