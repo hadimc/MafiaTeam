@@ -194,6 +194,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
   const lastHeardAt = useRef(0);
   const sttLangRef = useRef<"fa" | "en">("en");
   const switchingStt = useRef(false);
+  const pendingSwitchLang = useRef<"fa" | "en">("en");
   const nativeRef = useRef<NativeSpeech | null>(null);
   const [nativeOn, setNativeOn] = useState(false);
   const sttOk = useClientFlag(speechSupported);
@@ -492,11 +493,8 @@ export function AssistantView({ configured }: { configured: boolean }) {
         shouldSendOnEnd.current = false;
         clearSilenceTimer();
         setMicLang(heardLang);
+        pendingSwitchLang.current = heardLang;
         recognition.stop();
-        window.setTimeout(() => {
-          if (!sessionRef.current || askLock.current) return;
-          startListening({ preserve: true, lang: heardLang });
-        }, 60);
         return;
       }
 
@@ -516,6 +514,11 @@ export function AssistantView({ configured }: { configured: boolean }) {
       clearSilenceTimer();
       if (switchingStt.current) {
         switchingStt.current = false;
+        const nextLang = pendingSwitchLang.current;
+        window.setTimeout(() => {
+          if (!sessionRef.current || askLock.current) return;
+          startListening({ preserve: true, lang: nextLang });
+        }, 60);
         return;
       }
       const pending = shouldSendOnEnd.current;
