@@ -32,8 +32,8 @@ export const CATALOG_ROLES: CatalogRole[] = [
     dealable: false,
     nightOrder: 0,
     summaryEn: "Helps the host",
-    description: "شبها به نظم بازی کمک میکند. روزها به زمان بندی.",
-    descriptionEn: "Helps with night order and daytime timing. Does not receive a secret role.",
+    description: "شبها به نظم بازی کمک میکند. روزها به زمان بندی. + مشاوره و کمک به خدا برای تصمیم",
+    descriptionEn: "Helps with night order and daytime timing, and advises the Host on decisions. Does not receive a secret role.",
   },
   {
     key: "watson",
@@ -54,8 +54,10 @@ export const CATALOG_ROLES: CatalogRole[] = [
     dealable: true,
     nightOrder: 4,
     summaryEn: "Two night shots and a vest",
-    description: "دو تیر شب دارد. اگر به مافیا بزند حذف می‌شود؛ اگر به شهروند بزند خودش خارج می‌شود. یک جلیقه برای یک حمله شبانه دارد.",
-    descriptionEn: "Two night shots. A Mafia hit kills them; a citizen hit kills Leon. Independents are immune. Godfather needs two shots. Has one vest.",
+    description:
+      "در طول بازی دو تیر دارد و می‌تواند در شب شلیک کند. اگر به مافیا بزند حذف می‌شود؛ اگر به شهروند بزند خودش خارج می‌شود. مستقل‌ها در برابر تیر حرفه‌ای مصون‌اند. پدرخوانده یک جلیقه دارد و برای حذف او دو تیر لازم است. خود لئون هم یک جلیقه برای یک حمله شبانه دارد.",
+    descriptionEn:
+      "Two night shots. A Mafia hit kills them; a citizen hit kills Leon. Independents are immune. The Godfather has one shield, so he needs two hits. Leon also has one vest against a night attack.",
   },
   {
     key: "kane",
@@ -109,8 +111,10 @@ export const CATALOG_ROLES: CatalogRole[] = [
     dealable: true,
     nightOrder: 7,
     summaryEn: "Hands out day guns",
-    description: "دو فشنگ مشقی و یک جنگی دارد. شب تفنگ را به یک بازیکن می‌دهد برای شلیک روز بعد.",
-    descriptionEn: "Two blank rounds and one live. At night, gives a gun to a player for the next day’s challenge shot.",
+    description:
+      "دو فشنگ مشقی و یک جنگی دارد. شب تفنگ را (با فشنگ دلخواه) به یک بازیکن می‌دهد برای شلیک روز بعد. به خود فقط مشقی می‌تواند بدهد. اگر گیرنده در همان شب کشته شود، فشنگ برمی‌گردد.",
+    descriptionEn:
+      "Two blank rounds and one live. At night, gives a gun for the next day’s challenge shot. May self-give only a blank. If the holder dies that same night, the round returns unused.",
   },
   {
     key: "villager",
@@ -131,8 +135,10 @@ export const CATALOG_ROLES: CatalogRole[] = [
     dealable: true,
     nightOrder: 2,
     summaryEn: "Leads the Mafia shot",
-    description: "هر شب یک نفر را برای حذف انتخاب می‌کند. جلیقه دارد. استعلام او منفی است. حس ششم برای سلاخی دارد.",
-    descriptionEn: "Chooses the night kill. Has a vest. Reads as town to the Detective. Sixth sense: Cancel, Wrong, or Correct — Correct removes the guessed player.",
+    description:
+      "هر شب یک نفر را برای حذف انتخاب می‌کند. یک جلیقه دارد که او را از یک حمله شبانه (از جمله تیر لئون) محافظت می‌کند. استعلام او منفی است. حس ششم برای سلاخی دارد. اگر حذف شود تصمیم شلیک به جانشین می‌رسد ولی حس ششم از بین می‌رود.",
+    descriptionEn:
+      "Chooses the night kill. Has one shield against a night attack (including Leon). Reads as town to the Detective. Sixth sense: Cancel, Wrong, or Correct — Correct removes the guessed player. If he leaves, the shot decision passes on, but sixth sense is lost.",
   },
   {
     key: "saul",
@@ -186,8 +192,10 @@ export const CATALOG_ROLES: CatalogRole[] = [
     dealable: true,
     nightOrder: 1,
     summaryEn: "Moves a curse each night",
-    description: "هر شب یک نفر را طلسم می‌کند. شب‌ها نامیرا است. با رأی روز بیرون نمی‌رود؛ نقشش شو می‌شود.",
-    descriptionEn: "Each night curses a new living player. Night-immune. A day vote reveals him instead of eliminating him, and the curse freezes.",
+    description:
+      "هر شب یک نفر را طلسم می‌کند (بدون تکرار تا همهٔ زنده‌ها یک‌بار طلسم شده باشند). شب‌ها نامیرا است. با رأی روز بیرون نمی‌رود؛ نقشش شو می‌شود و طلسم ثابت می‌ماند. طلسم روی شخص است نه نقش. راه‌های خروج: مرگ طلسم، ذهن زیبا روی جک، شو شدن + ذهن زیبا روی طلسم، حس ششم پدرخوانده، گلوله جنگی تفنگ‌دار.",
+    descriptionEn:
+      "Each night curses a new living player (no repeats until everyone living has been cursed). Night-immune. A day vote reveals him instead of eliminating him, and the curse freezes on that person. Leaves if: the cursed player leaves, Beautiful Mind hits Jack, he is shown and Beautiful Mind hits the curse, Godfather’s sixth sense, or the Gunner’s real round.",
   },
   {
     key: "nostradamus",
@@ -197,8 +205,10 @@ export const CATALOG_ROLES: CatalogRole[] = [
     dealable: true,
     nightOrder: 1,
     summaryEn: "Picks a side on night one",
-    description: "در شب معارفه سه نفر را انتخاب می‌کند. اگر دو یا بیشتر مافیا باشند ناچار با مافیا است.",
-    descriptionEn: "On intro night, points at three players. If two or more are Mafia, he must join Mafia. Otherwise he chooses a side. Night-immune. Mafia do not open eyes with him.",
+    description:
+      "در شب معارفه سه نفر را انتخاب می‌کند؛ پدرخوانده در شمار مافیا نیست. اگر دو یا بیشتر مافیا باشند ناچار با مافیا است؛ وگرنه ساید را انتخاب می‌کند. شب‌ها نامیرا است. با مافیا چشم باز نمی‌کند.",
+    descriptionEn:
+      "On intro night, points at three players (Godfather does not count as Mafia in that count). If two or more are Mafia, he must join Mafia; otherwise he chooses a side. Night-immune. Mafia do not open eyes with him.",
   },
   {
     key: "zodiac",
@@ -434,7 +444,13 @@ export const HOUSE_RULES = [
 ];
 
 export const EXIT_CARDS = [
-  ["mind", "ذهن زیبا", "Beautiful Mind", "حدس نقش نوستراداموس، جک، یا طلسم جک.", "Guess Nostradamus, Jack, or Jack’s curse."],
+  [
+    "mind",
+    "ذهن زیبا",
+    "Beautiful Mind",
+    "حدس نوستراداموس، جک، یا (اگر جک شو شده) طلسم جک. حدس درست آن‌ها را بیرون می‌کند؛ حدس غلط خود خارج‌شونده را.",
+    "Guess Nostradamus, Jack, or (if Jack is shown) Jack’s curse. A correct guess removes them; a wrong guess removes the drawer.",
+  ],
   ["silence", "سکوت بره‌ها", "Silence of the Lambs", "دو نفر را برای روز بعد ساکت می‌کند.", "Silences two players for the next day."],
   ["handcuffs", "دستبند", "Handcuffs", "توانایی یک نفر را برای شب بعد می‌گیرد.", "Blocks one living player’s night ability for the following night."],
   ["reveal", "افشای نقش", "Reveal role", "خارج‌شونده باید نقش دقیق خود را بگوید.", "Must announce their exact role."],

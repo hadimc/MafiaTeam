@@ -9,18 +9,23 @@ import {
   activeJackCurse,
   beautifulMindDeckState,
   beautifulMindHasGuess,
+  beautifulMindKindsAvailable,
   gunnerActiveHolders,
   handcuffsTarget,
   lastNightReport,
+  tonightBeautifulMindGuess,
+  type BeautifulMindKind,
   type GunnerBullet,
 } from "@/lib/stages";
 import { zodiacRulesFromSnapshot } from "@/lib/zodiac";
-import { Button, Icon } from "@/components/ui";
+import { Button, Icon, Segmented } from "@/components/ui";
 import {
+  clearBeautifulMindGuessAction,
   clearDayChoiceAction,
   discardBeautifulMindAction,
   discardExitCardAction,
   eliminatePlayerAction,
+  recordBeautifulMindGuessAction,
   recordExitVoteAction,
   recordGunnerShotAction,
   recordMayorAction,
@@ -591,10 +596,81 @@ function ExitCardStep({ p }: { p: DayProps }) {
   );
 }
 
+function mindDrawnToday(game: Game) {
+  return game.actions.some((action) => {
+    if (action.actionType !== "exit_card" || action.dayNumber !== game.currentDay) return false;
+    try {
+      return (JSON.parse(action.metadata || "{}") as { key?: string }).key === "mind";
+    } catch {
+      return false;
+    }
+  });
+}
+
 function BeautifulMind({ game, act }: { game: Game; act: DayProps["act"] }) {
-  const { t } = useLang();
+  const { t, name } = useLang();
   const snapshot = readSnapshot(game.scenarioSnapshot);
   const state = beautifulMindDeckState(snapshot.exitCards, game.actions);
+  const drawn = mindDrawnToday(game);
+  const guess = tonightBeautifulMindGuess(game.actions, game.currentDay);
+  const jackShown = Boolean(dayExit(game).shownJackId);
+  const kinds = beautifulMindKindsAvailable(game.players, game.actions, jackShown);
+  const [kind, setKind] = useState<BeautifulMindKind | null>(kinds[0] ?? null);
+  const drawerId = dayExit(game).proposedId;
+
+  if (drawn) {
+    if (guess) {
+      const target = game.players.find((player) => player.id === guess.targetPlayerId);
+      return (
+        <PrivateNote tone={guess.result === "correct" ? "ok" : "warn"} title={t("beautifulMindGuess")}>
+          <p>
+            {guess.result === "correct" ? t("beautifulMindCorrect") : t("beautifulMindWrong")}
+            {target ? ` · ${name(target.user)}` : ""}
+          </p>
+          <Button variant="secondary" size="sm" className="mt-2" onClick={() => act(() => clearBeautifulMindGuessAction(game.id))}>
+            {t("beautifulMindClearGuess")}
+          </Button>
+        </PrivateNote>
+      );
+    }
+    if (!kinds.length) {
+      return <PrivateNote tone="warn" title={t("beautifulMind")}>{t("beautifulMindUseless")}</PrivateNote>;
+    }
+    const activeKind = kind && kinds.includes(kind) ? kind : kinds[0];
+    return (
+      <>
+        <Ask>{t("beautifulMindGuess")}</Ask>
+        <Segmented
+          value={activeKind}
+          onChange={setKind}
+          options={kinds.map((value) => ({
+            value,
+            label:
+              value === "nostradamus"
+                ? t("beautifulMindGuessNostradamus")
+                : value === "jack"
+                  ? t("beautifulMindGuessJack")
+                  : t("beautifulMindGuessCurse"),
+          }))}
+        />
+        <p className="px-1 text-sm text-muted">{t("beautifulMindGuessWho")}</p>
+        <SeatTable
+          players={game.players}
+          look={(player) => {
+            const curseId = activeJackCurse(game.actions)?.playerId;
+            const enabled =
+              player.alive && (activeKind !== "curse" || player.id === curseId);
+            return { enabled, selected: false };
+          }}
+          onPick={(player) =>
+            act(() => recordBeautifulMindGuessAction(game.id, activeKind, player.id, drawerId ?? undefined), player.id)
+          }
+          center={<TableCenter title={t("beautifulMind")} />}
+        />
+      </>
+    );
+  }
+
   if (state === "absent" || state === "drawn") return null;
   const useful = beautifulMindHasGuess(game.players, game.actions);
   if (state === "in_deck") {

@@ -14,6 +14,8 @@ import {
   mafiaLikeOrder,
   mafiaMainTonight,
   nightDisables,
+  nostradamusCountsAsMafia,
+  parseNostradamusChoice,
   resolveNight,
   sixthSenseGuess,
   tonightAction,
@@ -30,6 +32,7 @@ import {
   clearTonightAction,
   recordJackCurseAction,
   recordLeonShotAction,
+  recordNostradamusAction,
   recordStageAction,
   resetFaceChangeAction,
   swapRolesAction,
@@ -417,16 +420,116 @@ function ConstantineStep({ p }: { p: StepProps }) {
 }
 
 function NostradamusStep({ p }: { p: StepProps }) {
+  const { t, n } = useLang();
+  const { game } = p;
+  const state = roleState(game, "nostradamus", p.lineFor);
+  const recorded = tonightAction(game.actions, game.currentDay, "nostradamus");
+  const saved = parseNostradamusChoice(recorded);
+  const [pickIds, setPickIds] = useState<string[]>(saved?.pickIds ?? []);
+  const [side, setSide] = useState<"citizen" | "mafia" | null>(saved?.side ?? null);
+  const nostradamus = state.living;
+  const say = <SayCard lines={p.copy.say} after={p.copy.after} />;
+
+  if (state.line !== "record" || !nostradamus) {
+    return (
+      <>
+        {say}
+        <GoneNote />
+      </>
+    );
+  }
+
+  const picks = pickIds
+    .map((id) => game.players.find((player) => player.id === id))
+    .filter((player): player is Player => Boolean(player));
+  const mafiaCount = picks.filter((player) => nostradamusCountsAsMafia(player)).length;
+  const forced = mafiaCount >= 2;
+  const chosen = forced ? "mafia" : side;
+
+  const toggle = (player: Player) => {
+    if (saved) return;
+    setPickIds((ids) => {
+      if (ids.includes(player.id)) return ids.filter((id) => id !== player.id);
+      if (ids.length >= 3) return ids;
+      return [...ids, player.id];
+    });
+  };
+
   return (
-    <RolePickStep
-      p={p}
-      roleKey="nostradamus"
-      type="nostradamus"
-      roleFa="نوستراداموس"
-      roleEn="Nostradamus"
-      clearable={false}
-      eligible={(player) => player.alive}
-    />
+    <>
+      {say}
+      <Ask holder={nostradamus}>{t("nostradamusPicks")}</Ask>
+      <SeatTable
+        players={game.players}
+        look={(player) => ({
+          enabled: player.alive && player.id !== nostradamus.id && (!saved || pickIds.includes(player.id)),
+          selected: pickIds.includes(player.id),
+        })}
+        onPick={toggle}
+        pendingId={p.pendingId}
+        center={
+          <TableCenter
+            title={t("nostradamusPicked")}
+            value={n(pickIds.length)}
+            tone={pickIds.length === 3 ? "accent" : "muted"}
+          />
+        }
+      />
+      {pickIds.length > 0 ? (
+        <PrivateNote>
+          <p>
+            {t("nostradamusMafiaCount")}: {n(mafiaCount)}
+          </p>
+          {forced ? <p className="mt-1">{t("nostradamusForcedMafia")}</p> : null}
+        </PrivateNote>
+      ) : null}
+      {pickIds.length > 0 && !forced ? (
+        <>
+          <p className="px-1 text-[15px] font-semibold">{t("nostradamusSide")}</p>
+          <Segmented
+            value={side}
+            onChange={setSide}
+            options={[
+              { value: "citizen", label: t("citizen"), disabled: Boolean(saved) },
+              { value: "mafia", label: t("mafia"), disabled: Boolean(saved) },
+            ]}
+          />
+        </>
+      ) : null}
+      {saved ? (
+        <PrivateNote tone="ok">
+          <p>
+            {t("nostradamusSide")}: {saved.side === "mafia" ? t("mafia") : t("citizen")}
+            {saved.forced ? ` · ${t("nostradamusForcedMafia")}` : ""}
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            className="mt-2"
+            onClick={() => {
+              p.act(() => clearTonightAction(game.id, "nostradamus"));
+              setPickIds([]);
+              setSide(null);
+            }}
+          >
+            {t("clearPick")}
+          </Button>
+        </PrivateNote>
+      ) : (
+        <Button
+          size="lg"
+          disabled={pickIds.length !== 3 || !chosen}
+          onClick={() =>
+            p.act(async () => {
+              const result = await recordNostradamusAction(game.id, pickIds, chosen ?? undefined);
+              if (result && "error" in result) return result;
+            })
+          }
+        >
+          {t("nostradamusSaveSide")}
+        </Button>
+      )}
+    </>
   );
 }
 
@@ -538,7 +641,7 @@ function GunnerStep({ p }: { p: StepProps }) {
   const { game } = p;
   const [bulletPick, setBulletPick] = useState<GunnerBullet | null>(null);
   const state = roleState(game, "gunner", p.lineFor);
-  const ammo = gunnerAmmo(otherNights(game, "gunner"));
+  const ammo = gunnerAmmo(game.actions);
   const tonight = tonightAction(game.actions, game.currentDay, "gunner");
   const bulletTonight = tonight ? gunnerBulletType(tonight) : null;
   const targetTonight = tonight?.targetPlayerId ?? null;

@@ -62,7 +62,7 @@ export function roleState(game: Game, roleKey: string, lineFor: (role: string) =
   if (roleKey === "leon") spent = leonShotsUsed(game) >= 2;
   if (roleKey === "kane" || roleKey === "constantine") spent = otherNights(game, roleKey).length > 0;
   if (roleKey === "gunner") {
-    const ammo = gunnerAmmo(otherNights(game, "gunner"));
+    const ammo = gunnerAmmo(game.actions);
     spent = ammo.fakeLeft === 0 && ammo.realLeft === 0;
   }
   if (roleKey === "jack" && living) {

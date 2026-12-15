@@ -4,9 +4,15 @@ import {
   appliedNightOutcome,
   beautifulMindDeckState,
   beautifulMindHasGuess,
+  beautifulMindKindsAvailable,
+  evaluateBeautifulMindGuess,
+  gunnerActiveHolders,
+  gunnerAmmo,
+  gunnerGiftReturned,
   lastNightReport,
   nightLine,
   nightTasks,
+  nostradamusCountsAsMafia,
   resolveNight,
   townLikeOrder,
 } from "./stages";
@@ -729,5 +735,68 @@ test("Beautiful Mind deck state treats a discard as removed, not drawn", () => {
     beautifulMindDeckState(cards, [{ actionType: "exit_card", metadata: JSON.stringify({ key: "mind", id: "c1" }) }]),
     "drawn",
   );
+});
+
+test("Leon’s first shot only breaks the Godfather’s shield", () => {
+  const godfather = player("g", "godfather", "mafia");
+  const result = resolveNight([act("leon", godfather.id)], [leon, godfather], 1);
+  assert.deepEqual(result.leaveIds, []);
+  assert.deepEqual(result.shieldBreakIds, [godfather.id]);
+});
+
+test("Gunner ammo returns when the holder dies the same night", () => {
+  const gift = {
+    actionType: "gunner",
+    dayNumber: 2,
+    targetPlayerId: "h",
+    metadata: JSON.stringify({ bulletType: "real" }),
+  };
+  const kill = {
+    actionType: "eliminate",
+    dayNumber: 2,
+    targetPlayerId: "h",
+    metadata: JSON.stringify({ via: "night" }),
+  };
+  assert.equal(gunnerGiftReturned(gift, [gift, kill]), true);
+  const ammo = gunnerAmmo([gift, kill]);
+  assert.equal(ammo.realLeft, 1);
+  assert.equal(ammo.fakeLeft, 2);
+  assert.equal(gunnerActiveHolders([gift, kill]).has("h"), false);
+});
+
+test("Gunner ammo stays spent when the holder survives the night", () => {
+  const gift = {
+    actionType: "gunner",
+    dayNumber: 2,
+    targetPlayerId: "h",
+    metadata: JSON.stringify({ bulletType: "fake" }),
+  };
+  const ammo = gunnerAmmo([gift]);
+  assert.equal(ammo.fakeLeft, 1);
+  assert.equal(gunnerActiveHolders([gift]).get("h")?.bulletType, "fake");
+});
+
+test("Beautiful Mind evaluates Jack, curse, and Nostradamus guesses", () => {
+  const nostradamus = player("n", "nostradamus", "independent");
+  const curseActs = [act("jack", villager.id)];
+  assert.equal(evaluateBeautifulMindGuess("jack", jack.id, [jack, villager, nostradamus], []), "correct");
+  assert.equal(evaluateBeautifulMindGuess("jack", villager.id, [jack, villager, nostradamus], []), "wrong");
+  assert.equal(evaluateBeautifulMindGuess("nostradamus", nostradamus.id, [jack, villager, nostradamus], []), "correct");
+  assert.equal(evaluateBeautifulMindGuess("curse", villager.id, [jack, villager, nostradamus], curseActs), "correct");
+  assert.equal(evaluateBeautifulMindGuess("curse", jack.id, [jack, villager, nostradamus], curseActs), "wrong");
+  assert.deepEqual(beautifulMindKindsAvailable([jack, villager, nostradamus], curseActs, false), ["nostradamus", "jack"]);
+  assert.deepEqual(beautifulMindKindsAvailable([jack, villager, nostradamus], curseActs, true), [
+    "nostradamus",
+    "jack",
+    "curse",
+  ]);
+});
+
+test("Nostradamus inquiry does not count the Godfather as Mafia", () => {
+  const godfather = player("g", "godfather", "mafia");
+  const mafioso = player("m2", "mafioso", "mafia");
+  assert.equal(nostradamusCountsAsMafia(godfather), false);
+  assert.equal(nostradamusCountsAsMafia(mafioso), true);
+  assert.equal(nostradamusCountsAsMafia(villager), false);
 });
 

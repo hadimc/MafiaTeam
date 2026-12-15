@@ -20,6 +20,7 @@ import { nightNoteText } from "@/lib/nightNotes";
 import { canManageEventScenario, getGameForNarrator, isNarrator, readSnapshot, snapshotFromScenario } from "@/lib/queries";
 import {
   activeJackCurse,
+  evaluateBeautifulMindGuess,
   gunnerActiveHolders,
   gunnerAmmo,
   jackCurseRound,
@@ -30,9 +31,11 @@ import {
   nightDisables,
   NIGHT_ACTION_ROLE,
   NIGHT_REPLACEABLE,
+  nostradamusCountsAsMafia,
   resolveNight,
   roleDisabledOnNight,
   stageFromGame,
+  type BeautifulMindKind,
 } from "@/lib/stages";
 import { zodiacRulesFromSnapshot, zodiacShootsOnNight } from "@/lib/zodiac";
 import { AI_JUDGE_CLEARED, scheduleAiJudge } from "@/server/aiJudge";
@@ -445,7 +448,7 @@ export async function recordStageAction(
     }
     const gunner = game.players.find((player) => player.roleKey === "gunner");
     if (bulletType === "real" && gunner && targetPlayerId === gunner.id) return { error: "self_real" };
-    const ammo = gunnerAmmo(otherNights("gunner"));
+    const ammo = gunnerAmmo(game.actions.filter((action) => action.dayNumber !== game.currentDay || action.actionType !== "gunner"));
     if (bulletType === "fake" && ammo.fakeLeft <= 0) return { error: "out_of_ammo" };
     if (bulletType === "real" && ammo.realLeft <= 0) return { error: "out_of_ammo" };
   }
@@ -1028,11 +1031,27 @@ export async function discardBeautifulMindAction(gameId: string) {
   return discardExitCardAction(gameId, card.id);
 }
 
-export async function drawExitCardAction(gameId: string, cardId: string) {
+export async function drawExitCardAction(gameId: string, cardId: string, drawerPlayerId?: string) {
   const { user, game } = await narratorGame(gameId);
   const snapshot = readSnapshot(game.scenarioSnapshot);
   const card = snapshot.exitCards.find((item) => item.id === cardId && !item.used);
   if (!card) return { error: "empty" };
+  const drawer =
+    (drawerPlayerId ? game.players.find((player) => player.id === drawerPlayerId) : undefined) ??
+    (() => {
+      // Prefer today's proposed day-vote leaver when the narrator did not pass one.
+      const vote = [...game.actions]
+        .reverse()
+        .find(
+          (action) =>
+            action.actionType === "exitVote" &&
+            action.dayNumber === game.currentDay &&
+            action.targetPlayerId,
+        );
+      return vote?.targetPlayerId
+        ? game.players.find((player) => player.id === vote.targetPlayerId)
+        : undefined;
+    })();
 
   card.used = true;
   await prisma.game.update({
@@ -1047,11 +1066,159 @@ export async function drawExitCardAction(gameId: string, cardId: string) {
     "exit_card",
     `کارت خروج: ${card.name}`,
     `Exit card: ${card.nameEn}`,
-    undefined,
-    JSON.stringify({ key: card.key, id: card.id }),
+    drawer?.id,
+    JSON.stringify({ key: card.key, id: card.id, drawerPlayerId: drawer?.id ?? null }),
   );
   revalidateGame(gameId, game.event.slug);
   return { card };
+}
+
+/** Beautiful Mind guess: correct removes the named role/curse; wrong removes the drawer. */
+export async function recordBeautifulMindGuessAction(
+  gameId: string,
+  kind: BeautifulMindKind,
+  targetPlayerId: string,
+  drawerPlayerId?: string,
+) {
+  const { user, game } = await narratorGame(gameId);
+  const target = game.players.find((player) => player.id === targetPlayerId);
+  if (!target) return { error: "not_found" as const };
+
+  const mindDrawn = game.actions.some((action) => {
+    if (action.actionType !== "exit_card" || action.dayNumber !== game.currentDay) return false;
+    try {
+      return (JSON.parse(action.metadata || "{}") as { key?: string }).key === "mind";
+    } catch {
+      return false;
+    }
+  });
+  if (!mindDrawn) return { error: "no_card" as const };
+
+  const jackShown = game.actions.some(
+    (action) => action.actionType === "shown" && action.targetPlayerId && game.players.some((player) => player.id === action.targetPlayerId && player.roleKey === "jack"),
+  );
+  if (kind === "curse" && !jackShown) return { error: "no_curse" as const };
+
+  const drawer =
+    (drawerPlayerId ? game.players.find((player) => player.id === drawerPlayerId) : undefined) ??
+    (() => {
+      const drawn = [...game.actions]
+        .reverse()
+        .find((action) => {
+          if (action.actionType !== "exit_card" || action.dayNumber !== game.currentDay) return false;
+          try {
+            return (JSON.parse(action.metadata || "{}") as { key?: string }).key === "mind";
+          } catch {
+            return false;
+          }
+        });
+      const metaDrawer =
+        drawn &&
+        (() => {
+          try {
+            return (JSON.parse(drawn.metadata || "{}") as { drawerPlayerId?: string }).drawerPlayerId;
+          } catch {
+            return undefined;
+          }
+        })();
+      const id = metaDrawer || drawn?.targetPlayerId || drawn?.actorPlayerId;
+      return id ? game.players.find((player) => player.id === id) : undefined;
+    })();
+
+  const result = evaluateBeautifulMindGuess(kind, targetPlayerId, game.players, game.actions);
+  const targetNameFa = target.user.displayName;
+  const targetNameEn = target.user.displayNameEn || target.user.displayName;
+  const kindFa = kind === "nostradamus" ? "نوستراداموس" : kind === "jack" ? "جک" : "طلسم جک";
+  const kindEn = kind === "nostradamus" ? "Nostradamus" : kind === "jack" ? "Jack" : "Jack’s curse";
+
+  await prisma.gameAction.updateMany({
+    where: { gameId, dayNumber: game.currentDay, actionType: "mindGuess", reversed: false },
+    data: { reversed: true },
+  });
+
+  await log(
+    gameId,
+    game.currentDay,
+    game.currentPhase,
+    user.id,
+    "mindGuess",
+    result === "correct"
+      ? `ذهن زیبا درست: ${kindFa} ← ${targetNameFa}`
+      : `ذهن زیبا غلط: ${kindFa} ← ${targetNameFa}`,
+    result === "correct"
+      ? `Beautiful Mind correct: ${kindEn} ← ${targetNameEn}`
+      : `Beautiful Mind wrong: ${kindEn} ← ${targetNameEn}`,
+    targetPlayerId,
+    JSON.stringify({
+      kind,
+      result,
+      targetPlayerId,
+      drawerPlayerId: drawer?.id ?? null,
+    }),
+  );
+
+  if (result === "correct") {
+    if (kind === "curse") {
+      const out = await eliminatePlayerAction(gameId, targetPlayerId, "beautiful_mind", JSON.stringify({ via: "exit_card" }));
+      revalidateGame(gameId, game.event.slug);
+      return { result, kind, jackOut: out && "jackOut" in out ? out.jackOut : undefined };
+    }
+    if (target.alive) {
+      await eliminatePlayerAction(gameId, targetPlayerId, "beautiful_mind", JSON.stringify({ via: "exit_card" }));
+    }
+  } else if (drawer?.alive) {
+    await eliminatePlayerAction(gameId, drawer.id, "beautiful_mind_miss", JSON.stringify({ via: "exit_card" }));
+  }
+
+  revalidateGame(gameId, game.event.slug);
+  return { result, kind };
+}
+
+export async function clearBeautifulMindGuessAction(gameId: string) {
+  const { game } = await narratorGame(gameId);
+  await prisma.gameAction.updateMany({
+    where: { gameId, dayNumber: game.currentDay, actionType: "mindGuess", reversed: false },
+    data: { reversed: true },
+  });
+  revalidateGame(gameId, game.event.slug);
+}
+
+/** Intro-night Nostradamus: up to three picks, then a side (forced to Mafia if two+ count as Mafia). */
+export async function recordNostradamusAction(gameId: string, pickIds: string[], side?: "citizen" | "mafia") {
+  const { user, game } = await narratorGame(gameId);
+  if (!livingHolds(game.players, "nostradamus")) return { error: "role_out" as const };
+  const nostradamus = game.players.find((player) => player.roleKey === "nostradamus" && player.alive);
+  if (!nostradamus) return { error: "role_out" as const };
+
+  const unique = [...new Set(pickIds)].filter((id) => id !== nostradamus.id);
+  if (unique.length !== 3) return { error: "picks" as const };
+  const picks = unique.map((id) => game.players.find((player) => player.id === id && player.alive));
+  if (picks.some((player) => !player)) return { error: "not_found" as const };
+
+  const mafiaCount = picks.filter((player) => player && nostradamusCountsAsMafia(player)).length;
+  const forced = mafiaCount >= 2;
+  const chosen: "citizen" | "mafia" | null = forced ? "mafia" : side === "citizen" || side === "mafia" ? side : null;
+  if (!chosen) return { error: "side" as const };
+
+  const namesFa = picks.map((player) => player!.user.displayName).join("، ");
+  const namesEn = picks.map((player) => player!.user.displayNameEn || player!.user.displayName).join(", ");
+  const sideFa = chosen === "mafia" ? "مافیا" : "شهر";
+  const sideEn = chosen === "mafia" ? "Mafia" : "Citizen";
+
+  await reverseTonightTypes(gameId, game.currentDay, ["nostradamus"]);
+  await log(
+    gameId,
+    game.currentDay,
+    game.currentPhase,
+    user.id,
+    "nostradamus",
+    `نوستراداموس: ${namesFa} → ${sideFa}${forced ? " (اجباری)" : ""}`,
+    `Nostradamus: ${namesEn} → ${sideEn}${forced ? " (forced)" : ""}`,
+    unique[0],
+    JSON.stringify({ pickIds: unique, side: chosen, mafiaCount, forced }),
+  );
+  revalidateGame(gameId, game.event.slug);
+  return { side: chosen, mafiaCount, forced };
 }
 
 export async function recordLotteryAction(gameId: string, color: "blue" | "green") {
