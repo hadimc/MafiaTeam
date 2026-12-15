@@ -273,7 +273,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
   }
 
   function capturedSpeech() {
-    return (finalTranscript.current || interimTranscript.current).trim();
+    return [finalTranscript.current, interimTranscript.current].filter(Boolean).join(" ").trim();
   }
 
   function armSilenceCommit(delayMs: number) {
@@ -489,6 +489,10 @@ export function AssistantView({ configured }: { configured: boolean }) {
 
       const heardLang = detectTextLang(caption, sttLangRef.current);
       if (heardLang !== sttLangRef.current && caption.replace(/\s/g, "").length >= 3) {
+        const frozen = [finalTranscript.current, interimTranscript.current].filter(Boolean).join(" ").trim();
+        finalTranscript.current = frozen;
+        interimTranscript.current = "";
+        setLiveCaption(frozen);
         switchingStt.current = true;
         shouldSendOnEnd.current = false;
         clearSilenceTimer();
@@ -605,6 +609,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
         setPhase("listening");
         setSessionOn(true);
         sessionRef.current = true;
+        if (opts?.preserve && capturedSpeech()) armSilenceCommit(SILENCE_COMMIT_MS);
       });
       return;
     }
@@ -624,6 +629,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
       setPhase("listening");
       setSessionOn(true);
       sessionRef.current = true;
+      if (opts?.preserve && capturedSpeech()) armSilenceCommit(SILENCE_COMMIT_MS);
     } catch {
       setPhase("idle");
       setError(t("assistantVoiceError"));
