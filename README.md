@@ -22,7 +22,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-Demo seed login: username `host`, password `ChangeMe123`. The example roster is fictional. Put your own group in `prisma/club.local.json` — that file is gitignored and must not be committed. Seed creates Group **مافیا بازان قهار** (`ghahar`).
+Demo seed login: username `host`, password `ChangeMe123`. The example roster is fictional. Put your own group in `prisma/club.local.json` — that file is gitignored and must not be committed. Seed creates Group **مافیا بازان قهار** (`promafiaplayers`).
 
 Do not commit `.env`, `.env.local`, or SQLite databases either.
 

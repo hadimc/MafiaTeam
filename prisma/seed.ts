@@ -89,10 +89,10 @@ async function main() {
 
   const group = await prisma.group.create({
     data: {
-      id: "ghahar_group_v1",
+      id: "promafiaplayers",
       name: "مافیا بازان قهار",
       nameEn: "Pro Mafia Players",
-      slug: "ghahar",
+      slug: "promafiaplayers",
       createdById: admin.id,
     },
   });
