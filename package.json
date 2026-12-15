@@ -20,6 +20,10 @@
     "seed": "npx tsx prisma/seed.ts"
   },
   "dependencies": {
+    "@capacitor-community/speech-recognition": "^9.0.0",
+    "@capacitor-community/text-to-speech": "^9.0.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.2.0",
     "@prisma/client": "^6.19.3",
     "bcryptjs": "^3.0.3",
     "jose": "^6.2.9",

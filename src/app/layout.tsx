@@ -5,6 +5,7 @@ import { LangProvider } from "@/lib/lang";
 import { LANG_COOKIE, readLangCookie } from "@/lib/i18n";
 import { AppShell } from "@/components/AppShell";
 import { GroupSwitcherBar } from "@/components/GroupSwitcherBar";
+import { NativeSession } from "@/components/NativeSession";
 import { getSessionUser } from "@/lib/auth";
 import "./globals.css";
 
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`notranslate ${vazir.variable} h-full antialiased`}
     >
       <body className="min-h-full">
+        <NativeSession />
         <LangProvider lang={lang}>
           <AppShell user={user} groupBar={groupBar}>
             {children}
