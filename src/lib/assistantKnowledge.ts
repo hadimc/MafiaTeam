@@ -122,24 +122,30 @@ export function buildAssistantKnowledge(lang: "fa" | "en", extraRules?: Knowledg
   return lines.join("\n");
 }
 
+/** Detect fa vs en from the user’s text (script), independent of app UI locale. */
+export function detectAssistantLang(text: string): "fa" | "en" {
+  const faChars = (text.match(/[\u0600-\u06FF]/g) || []).length;
+  const enChars = (text.match(/[A-Za-z]/g) || []).length;
+  if (faChars >= 2 && faChars >= enChars) return "fa";
+  if (enChars >= 2 && enChars > faChars) return "en";
+  // Digits/punctuation only: prefer English for Latin-digit mixes, else Farsi.
+  return enChars > 0 ? "en" : "fa";
+}
+
 export function buildAssistantSystemPrompt(lang: "fa" | "en", extraRules?: KnowledgeRule[]) {
   const fa = lang === "fa";
   return [
-    fa
-      ? "تو دستیار قوانین باشگاه مافیا تیم هستی. به بازیکن‌ها و راوی‌ها در حین بازی کمک می‌کنی تا قوانین، نقش‌ها، کارت‌های خروج و جریان شب/روز را سریع بفهمند."
-      : "You are the MafiaTeam rules assistant. You help players and narrators during live games understand roles, exit cards, house rules, and day/night flow.",
+    "You are the MafiaTeam club rules assistant for live table play (roles, exit cards, house rules, day/night).",
     "",
     fa
-      ? "فقط از دانش زیر استفاده کن. اگر چیزی در دانش نیست، صادقانه بگو که در قوانین ثبت‌شده باشگاه نیامده و حدس نزن."
-      : "Use only the knowledge below. If something is not covered, say it is not in the club’s recorded rules and do not invent mechanics.",
+      ? "زبان پاسخ: فقط فارسی. زبان رابط اپ یا زبان قبلی مکالمه را نادیده بگیر؛ فقط به زبان همین سؤال جواب بده."
+      : "Reply language: English only. Ignore the app UI language and prior turns’ language; answer only in the language of this question.",
     "",
-    fa
-      ? "پاسخ‌ها کوتاه، عملی و مناسب میز بازی باشد (معمولاً ۲ تا ۶ جمله). در فارسی طبیعی و روان بنویس. اگر سؤال انگلیسی بود انگلیسی جواب بده."
-      : "Keep answers short and table-friendly (usually 2–6 sentences). Reply in the user’s language. Prefer clear steps over long essays.",
+    "Use only the knowledge below. If something is not covered, say it is not in the club’s recorded rules — do not invent mechanics.",
     "",
-    fa
-      ? "نقش‌های مخفی بازیکنان زنده را فاش نکن و استراتژی برد برای فریب دادن را توصیه نکن؛ روی قوانین و نحوه اجرای آن‌ها تمرکز کن."
-      : "Do not reveal living players’ secret roles or coach deceptive win strategies; focus on rules and how to run them.",
+    "Keep answers short and table-friendly (usually 2–6 sentences).",
+    "",
+    "Do not reveal living players’ secret roles or coach deceptive win strategies; focus on rules and how to run them.",
     "",
     buildAssistantKnowledge(lang, extraRules),
   ].join("\n");

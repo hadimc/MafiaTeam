@@ -1,14 +1,14 @@
 "use server";
 
 import { requireActiveGroup } from "@/lib/auth";
-import { buildAssistantSystemPrompt } from "@/lib/assistantKnowledge";
+import { buildAssistantSystemPrompt, detectAssistantLang } from "@/lib/assistantKnowledge";
 import { listRules } from "@/lib/queries";
 import { chatCompletion, errorMessage, loadAiConfig, type ChatMessage } from "@/server/aiJudge";
 
 export type AssistantTurn = { role: "user" | "assistant"; content: string };
 
 export type AskAssistantResult =
-  | { ok: true; reply: string }
+  | { ok: true; reply: string; lang: "fa" | "en" }
   | { ok: false; error: "notConfigured" | "empty" | "tooLong" | string };
 
 const MAX_MESSAGE = 800;
@@ -26,6 +26,7 @@ function cleanTurn(turn: AssistantTurn): AssistantTurn | null {
 export async function askAssistantAction(input: {
   message: string;
   history?: AssistantTurn[];
+  /** Ignored for reply language — server always mirrors the question’s language. */
   lang?: "fa" | "en";
 }): Promise<AskAssistantResult> {
   const { groupId } = await requireActiveGroup();
@@ -36,7 +37,8 @@ export async function askAssistantAction(input: {
   const config = await loadAiConfig(groupId);
   if (!config) return { ok: false, error: "notConfigured" };
 
-  const lang = input.lang === "en" ? "en" : "fa";
+  // App UI FA/EN must not decide this — only the question text does.
+  const lang = detectAssistantLang(message);
   const rules = await listRules(groupId);
   const history = (input.history ?? [])
     .slice(-MAX_HISTORY)
@@ -52,15 +54,20 @@ export async function askAssistantAction(input: {
     used += turn.content.length;
   }
 
+  const languageLock =
+    lang === "en"
+      ? "Answer this question in English only. Do not use Persian."
+      : "این سؤال را فقط به فارسی جواب بده. از انگلیسی استفاده نکن مگر نام نقش‌ها.";
+
   const messages: ChatMessage[] = [
     { role: "system", content: buildAssistantSystemPrompt(lang, rules) },
     ...trimmed.map((turn) => ({ role: turn.role, content: turn.content })),
-    { role: "user", content: message },
+    { role: "user", content: `${languageLock}\n\n${message}` },
   ];
 
   try {
     const reply = await chatCompletion(config, messages, 60_000);
-    return { ok: true, reply: reply.trim() };
+    return { ok: true, reply: reply.trim(), lang };
   } catch (error) {
     return { ok: false, error: errorMessage(error) };
   }

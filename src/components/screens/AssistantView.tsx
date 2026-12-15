@@ -165,7 +165,7 @@ function speakChunk(text: string, lang: "fa" | "en", voice: SpeechSynthesisVoice
 }
 
 export function AssistantView({ configured }: { configured: boolean }) {
-  const { t, lang, fa } = useLang();
+  const { t } = useLang();
   const [mode, setMode] = useState<Mode>("voice");
   const [phase, setPhase] = useState<Phase>("idle");
   const [draft, setDraft] = useState("");
@@ -175,7 +175,8 @@ export function AssistantView({ configured }: { configured: boolean }) {
   const [ttsNote, setTtsNote] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
   const [sessionOn, setSessionOn] = useState(false);
-  const [micLang, setMicLang] = useState<"fa" | "en">(lang);
+  // Mic STT locale only — never seeded from app UI FA/EN.
+  const [micLang, setMicLang] = useState<"fa" | "en">("en");
   const bottomRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const itemsRef = useRef(items);
@@ -190,7 +191,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
   const speakGen = useRef(0);
   const speechStartedAt = useRef(0);
   const lastHeardAt = useRef(0);
-  const sttLangRef = useRef<"fa" | "en">(lang);
+  const sttLangRef = useRef<"fa" | "en">("en");
   const switchingStt = useRef(false);
   const sttOk = useClientFlag(speechSupported);
   const ttsOk = useClientFlag(ttsSupported);
@@ -315,8 +316,8 @@ export function AssistantView({ configured }: { configured: boolean }) {
       return;
     }
 
-    // Speak in the reply’s language (English answers get an English voice even if UI is FA).
-    const speakLang = detectTextLang(text, sttLangRef.current || lang);
+    // Speak in the reply’s language (never the app UI FA/EN toggle).
+    const speakLang = detectTextLang(text, sttLangRef.current);
     const voice = pickVoice(speakLang);
     if (speakLang === "fa" && !voice) {
       setTtsNote(t("assistantNoFaVoice"));
@@ -373,14 +374,13 @@ export function AssistantView({ configured }: { configured: boolean }) {
     finalTranscript.current = "";
     interimTranscript.current = "";
 
-    const replyLang = detectTextLang(cleaned, lang);
-    sttLangRef.current = replyLang;
     const history = itemsRef.current.map(({ role, content }) => ({ role, content }));
     setItems((prev) => [...prev, { id: uid(), role: "user", content: cleaned }]);
     setPhase("thinking");
 
     try {
-      const result = await askAssistantAction({ message: cleaned, history, lang: replyLang });
+      // Server detects reply language from the question text (not app UI FA/EN).
+      const result = await askAssistantAction({ message: cleaned, history });
       if (!result.ok) {
         const code = result.error;
         if (code === "notConfigured") setError(t("assistantOffline"));
@@ -390,6 +390,8 @@ export function AssistantView({ configured }: { configured: boolean }) {
         setPhase("idle");
         return;
       }
+      sttLangRef.current = result.lang;
+      setMicLang(result.lang);
       setItems((prev) => [...prev, { id: uid(), role: "assistant", content: result.reply }]);
       if (opts.speak) await speakReply(result.reply);
       else setPhase("idle");
@@ -611,10 +613,11 @@ export function AssistantView({ configured }: { configured: boolean }) {
                     }
                   }}
                   options={[
-                    { value: "fa", label: t("assistantMicFa") },
                     { value: "en", label: t("assistantMicEn") },
+                    { value: "fa", label: t("assistantMicFa") },
                   ]}
                 />
+                <p className="text-xs text-muted">{t("assistantMicHint")}</p>
               </div>
 
               <button
@@ -687,16 +690,34 @@ export function AssistantView({ configured }: { configured: boolean }) {
                 <div className="relative z-[1] flex flex-wrap justify-center gap-2">
                   {SUGGESTIONS.map((item) => (
                     <button
-                      key={item.key}
+                      key={`${item.key}-en`}
                       type="button"
                       onClick={() => {
                         setSessionOn(true);
                         sessionRef.current = true;
-                        void ask(fa ? item.fa : item.en, { speak: true });
+                        sttLangRef.current = "en";
+                        setMicLang("en");
+                        void ask(item.en, { speak: true });
                       }}
                       className="rounded-full border border-line bg-bg/70 px-3.5 py-2 text-sm font-semibold backdrop-blur-sm"
                     >
-                      {t(item.key)}
+                      {item.en.length > 42 ? `${item.en.slice(0, 40)}…` : item.en}
+                    </button>
+                  ))}
+                  {SUGGESTIONS.slice(0, 2).map((item) => (
+                    <button
+                      key={`${item.key}-fa`}
+                      type="button"
+                      onClick={() => {
+                        setSessionOn(true);
+                        sessionRef.current = true;
+                        sttLangRef.current = "fa";
+                        setMicLang("fa");
+                        void ask(item.fa, { speak: true });
+                      }}
+                      className="rounded-full border border-line bg-bg/70 px-3.5 py-2 text-sm font-semibold backdrop-blur-sm"
+                    >
+                      {item.fa.length > 42 ? `${item.fa.slice(0, 40)}…` : item.fa}
                     </button>
                   ))}
                 </div>
@@ -708,12 +729,22 @@ export function AssistantView({ configured }: { configured: boolean }) {
                 <div className="flex flex-wrap gap-2">
                   {SUGGESTIONS.map((item) => (
                     <button
-                      key={item.key}
+                      key={`${item.key}-en`}
                       type="button"
-                      onClick={() => void ask(fa ? item.fa : item.en, { speak: false })}
+                      onClick={() => void ask(item.en, { speak: false })}
                       className="rounded-full border border-line bg-raised px-3.5 py-2 text-start text-sm font-semibold"
                     >
-                      {t(item.key)}
+                      {item.en.length > 42 ? `${item.en.slice(0, 40)}…` : item.en}
+                    </button>
+                  ))}
+                  {SUGGESTIONS.slice(0, 2).map((item) => (
+                    <button
+                      key={`${item.key}-fa`}
+                      type="button"
+                      onClick={() => void ask(item.fa, { speak: false })}
+                      className="rounded-full border border-line bg-raised px-3.5 py-2 text-start text-sm font-semibold"
+                    >
+                      {item.fa.length > 42 ? `${item.fa.slice(0, 40)}…` : item.fa}
                     </button>
                   ))}
                 </div>

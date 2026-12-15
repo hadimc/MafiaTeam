@@ -817,8 +817,8 @@ export const dictionary = {
   },
   assistantHello: { fa: "سلام، من دستیار میزم", en: "Hi — I’m the table assistant" },
   assistantHelloBody: {
-    fa: "بزن روی دایره، سؤال را بگو؛ جواب را با صدا می‌شنوی. متن مکالمه را هم می‌توانی نشان بدهی.",
-    en: "Tap the orb, ask out loud, and hear the answer back. You can reveal the transcript anytime.",
+    fa: "بزن روی دایره و حرف بزن. جواب به زبان سؤال توست — فا/EN بالای صفحه فقط ظاهر اپ را عوض می‌کند.",
+    en: "Tap the orb and talk. Answers match your question — the FA/EN toggle only changes the app chrome.",
   },
   assistantPlaceholder: { fa: "سؤال خودت را بنویس…", en: "Ask a rules question…" },
   assistantSend: { fa: "بفرست", en: "Send" },
@@ -826,11 +826,15 @@ export const dictionary = {
   assistantModeText: { fa: "متن", en: "Text" },
   assistantVoiceTitle: { fa: "گفتگوی زنده", en: "Live voice" },
   assistantVoiceHint: {
-    fa: "فارسی یا انگلیسی حرف بزن؛ زبان میکروفون را این پایین انتخاب کن",
-    en: "Speak Farsi or English — set the mic language below",
+    fa: "به هر زبانی بپرس؛ جواب همان زبان سؤال است (زبان اپ مهم نیست)",
+    en: "Ask in any language — the answer matches your question (app UI language doesn’t matter)",
   },
   assistantMicFa: { fa: "فارسی", en: "Farsi" },
   assistantMicEn: { fa: "English", en: "English" },
+  assistantMicHint: {
+    fa: "فقط برای تشخیص گفتار مرورگر است؛ زبان جواب از متن سؤال مشخص می‌شود",
+    en: "Mic language is only for browser speech recognition; answers follow your question’s language",
+  },
   assistantNoEnVoice: {
     fa: "صدای انگلیسی پیدا نشد؛ جواب را متنی نشان می‌دهم.",
     en: "No English system voice found — showing the reply as text.",
