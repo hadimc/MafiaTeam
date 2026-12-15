@@ -86,7 +86,7 @@ async function main() {
     data: {
       id: "ghahar_group_v1",
       name: "مافیا بازان قهار",
-      nameEn: "Ghahar Mafia",
+      nameEn: "Pro Mafia Players",
       slug: "ghahar",
       createdById: admin.id,
     },

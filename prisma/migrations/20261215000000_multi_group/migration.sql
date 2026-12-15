@@ -26,7 +26,7 @@ CREATE TABLE "GroupMembership" (
 CREATE UNIQUE INDEX "GroupMembership_userId_groupId_key" ON "GroupMembership"("userId", "groupId");
 
 INSERT INTO "Group" ("id", "name", "nameEn", "slug", "createdAt", "createdById")
-VALUES ('ghahar_group_v1', 'مافیا بازان قهار', 'Ghahar Mafia', 'ghahar', CURRENT_TIMESTAMP, NULL);
+VALUES ('ghahar_group_v1', 'مافیا بازان قهار', 'Pro Mafia Players', 'ghahar', CURRENT_TIMESTAMP, NULL);
 
 -- User: add verification + super-admin; keep isAdmin temporarily for backfill
 ALTER TABLE "User" ADD COLUMN "emailVerifiedAt" DATETIME;

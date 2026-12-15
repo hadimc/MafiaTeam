@@ -115,7 +115,7 @@ Migration must:
 
 1. Create `Group` / `GroupMembership` tables
 2. Add nullable `groupId` columns + new User columns
-3. Insert Group name=`مافیا بازان قهار`, nameEn=`Ghahar Mafia`, slug=`ghahar`
+3. Insert Group name=`مافیا بازان قهار`, nameEn=`Pro Mafia Players`, slug=`ghahar`
 4. `UPDATE User SET emailVerifiedAt = createdAt, isSuperAdmin = 0` (then set super-admin via env in seed/start if needed)
 5. Backfill memberships from `isAdmin`
 6. Set all Event/Scenario/HouseRule/AiSettings.groupId to that Group
