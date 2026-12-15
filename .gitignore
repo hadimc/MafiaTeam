@@ -42,6 +42,9 @@ yarn-error.log*
 *.db
 *.db-journal
 
+# local group icon uploads (prod uses /data/uploads on Fly volume)
+/uploads
+
 # local club roster + seed password
 /prisma/club.local.json
 

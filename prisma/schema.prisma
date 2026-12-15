@@ -47,6 +47,8 @@ model Group {
   name        String
   nameEn      String
   slug        String   @unique
+  /// Relative path under the uploads root, e.g. groups/{id}.jpg
+  iconPath    String?
   createdAt   DateTime @default(now())
   createdById String?
 

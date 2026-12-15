@@ -1,5 +1,6 @@
 import { requireSuperAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { GroupIcon } from "@/components/GroupIcon";
 import { PlatformNav } from "./PlatformNav";
 
 export const dynamic = "force-dynamic";
@@ -85,8 +86,19 @@ export default async function PlatformPage() {
 
           return (
             <li key={g.id} className="border-b border-line px-4 py-4 last:border-b-0">
-              <div className="font-semibold text-ink">{g.nameEn || g.name}</div>
-              {g.name ? <div className="text-sm text-muted">{g.name}</div> : null}
+              <div className="flex items-start gap-3">
+                <GroupIcon
+                  groupId={g.id}
+                  iconPath={g.iconPath}
+                  name={g.nameEn || g.name}
+                  size={48}
+                  className="rounded-2xl"
+                />
+                <div className="min-w-0 flex-1">
+                  <div className="font-semibold text-ink">{g.nameEn || g.name}</div>
+                  {g.name ? <div className="text-sm text-muted">{g.name}</div> : null}
+                </div>
+              </div>
               <div className="mt-2 space-y-1 text-sm text-muted" dir="ltr">
                 <div>
                   <span className="text-ink/70">id</span> {g.slug}

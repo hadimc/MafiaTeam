@@ -47,6 +47,19 @@ export const dictionary = {
   groupName: { fa: "نام", en: "Name" },
   groupNameEn: { fa: "نام انگلیسی گروه", en: "Group name (English)" },
   createGroup: { fa: "ساخت گروه", en: "Create Group" },
+  groupSettings: { fa: "گروه", en: "Group" },
+  groupIcon: { fa: "آیکن / عکس گروه", en: "Group icon / photo" },
+  groupIconHint: {
+    fa: "JPG، PNG، WebP یا GIF — حداکثر ۲ مگابایت",
+    en: "JPG, PNG, WebP, or GIF — max 2 MB",
+  },
+  groupIconType: { fa: "فقط تصویر JPG/PNG/WebP/GIF", en: "Use a JPG, PNG, WebP, or GIF image" },
+  groupIconSize: { fa: "حجم عکس حداکثر ۲ مگابایت", en: "Image must be 2 MB or smaller" },
+  removeGroupIcon: { fa: "حذف آیکن فعلی", en: "Remove current icon" },
+  groupSettingsHint: {
+    fa: "نام و آیکن گروه",
+    en: "Name and icon",
+  },
   noGroupTitle: { fa: "هنوز گروهی نداری", en: "You’re not in a Group yet" },
   noGroupBody: {
     fa: "گروه بساز یا منتظر دعوت ادمین بمان",
