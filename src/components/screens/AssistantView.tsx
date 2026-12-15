@@ -166,7 +166,7 @@ function speakChunk(text: string, lang: "fa" | "en", voice: SpeechSynthesisVoice
 }
 
 export function AssistantView({ configured }: { configured: boolean }) {
-  const { t } = useLang();
+  const { t, lang } = useLang();
   const [mode, setMode] = useState<Mode>("voice");
   const [phase, setPhase] = useState<Phase>("idle");
   const [draft, setDraft] = useState("");
@@ -243,7 +243,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
     return () => {
       cancelled = true;
     };
-  }, [t]);
+  }, [lang]);
 
   const voiceReady = sttOk || nativeOn;
   const speakReady = ttsOk || nativeOn;
@@ -589,7 +589,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
         (text) => {
           shim.onresult?.({
             resultIndex: 0,
-            results: Object.assign([{ 0: { transcript: text }, isFinal: true, length: 1 }], { length: 1 }),
+            results: Object.assign([{ 0: { transcript: text }, isFinal: false, length: 1 }], { length: 1 }),
           });
         },
         () => {
