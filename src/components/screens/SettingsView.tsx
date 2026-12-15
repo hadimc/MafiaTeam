@@ -48,6 +48,7 @@ export function SettingsView({ profile }: { profile: Profile }) {
       {saved ? <Note tone="ok">{saved}</Note> : null}
 
       <ListGroup>
+        <ListRow icon="chat" label={t("assistant")} hint={t("assistantSub")} href="/assistant" />
         <ListRow icon="book" label={t("houseRules")} href="/rules" />
         <ListRow icon="history" label={t("pastEvents")} href="/past" />
       </ListGroup>

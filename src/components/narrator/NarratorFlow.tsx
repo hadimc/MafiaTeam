@@ -413,6 +413,7 @@ export function NarratorFlow({ game }: { game: Game }) {
               <ListRow icon="list" label={t("allSteps")} onClick={() => setSheet("steps")} />
             </>
           )}
+          <ListRow icon="chat" label={t("assistant")} hint={t("assistantSub")} href="/assistant" />
           <ListRow icon="history" label={t("gameHistory")} href={`/games/${game.id}/narrator/history`} />
           <ListRow icon="calendar" label={t("eventPage")} href={`/events/${game.event.slug}`} />
           <ListRow icon="home" label={t("backHome")} href="/dashboard" />
