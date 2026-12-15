@@ -60,17 +60,22 @@ async function main() {
   const passwordHash = bcrypt.hashSync(club.password, 10);
   const now = new Date();
   const superName = process.env.SUPER_ADMIN_USERNAME?.trim().toLowerCase();
+  const superEmail = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
   const createdUsers = [];
   for (const member of club.users) {
+    const email = (member.email || `${member.username}@mafiateam.local`).trim().toLowerCase();
+    const isSuperAdmin =
+      Boolean(superName && member.username === superName) ||
+      Boolean(superEmail && email === superEmail);
     createdUsers.push(
       await prisma.user.create({
         data: {
           username: member.username,
-          email: (member.email || `${member.username}@mafiateam.local`).trim().toLowerCase(),
+          email,
           displayName: member.displayName,
           displayNameEn: member.displayNameEn,
           emailVerifiedAt: now,
-          isSuperAdmin: Boolean(superName && member.username === superName),
+          isSuperAdmin,
           enabled: true,
           passwordHash,
         },
