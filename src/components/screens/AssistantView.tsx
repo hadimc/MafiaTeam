@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useLang } from "@/lib/lang";
+import { loadNativeSpeech, type NativeSpeech } from "@/lib/nativeSpeech";
 import type { Msg } from "@/lib/i18n";
 import { Button, EmptyState, Icon, Note, PageHeader, Segmented } from "@/components/ui";
 import { askAssistantAction, type AssistantTurn } from "@/server/actions/assistant";
@@ -193,6 +194,8 @@ export function AssistantView({ configured }: { configured: boolean }) {
   const lastHeardAt = useRef(0);
   const sttLangRef = useRef<"fa" | "en">("en");
   const switchingStt = useRef(false);
+  const nativeRef = useRef<NativeSpeech | null>(null);
+  const [nativeOn, setNativeOn] = useState(false);
   const sttOk = useClientFlag(speechSupported);
   const ttsOk = useClientFlag(ttsSupported);
 
@@ -222,6 +225,30 @@ export function AssistantView({ configured }: { configured: boolean }) {
   }, [ttsOk]);
 
   useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      const { Capacitor } = await import("@capacitor/core");
+      if (!Capacitor.isNativePlatform()) return;
+      const engine = await loadNativeSpeech();
+      if (cancelled) return;
+      nativeRef.current = engine;
+      const ok = await engine.available();
+      if (cancelled) return;
+      setNativeOn(ok);
+      if (!ok) {
+        setMode("text");
+        setError(t("assistantVoiceError"));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [t]);
+
+  const voiceReady = sttOk || nativeOn;
+  const speakReady = ttsOk || nativeOn;
+
+  useEffect(() => {
     if (showTranscript || mode === "text") {
       bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
     }
@@ -232,6 +259,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
       if (silenceTimer.current) window.clearTimeout(silenceTimer.current);
       recognitionRef.current?.abort();
       speakGen.current += 1;
+      if (nativeRef.current) void nativeRef.current.stopSpeaking();
       if (ttsSupported()) window.speechSynthesis.cancel();
     };
   }, []);
@@ -270,9 +298,8 @@ export function AssistantView({ configured }: { configured: boolean }) {
 
   function stopSpeech() {
     speakGen.current += 1;
-    if (ttsSupported()) {
-      window.speechSynthesis.cancel();
-    }
+    if (nativeRef.current) void nativeRef.current.stopSpeaking();
+    if (ttsSupported()) window.speechSynthesis.cancel();
   }
 
   function stopListening(opts?: { keepCaption?: boolean }) {
@@ -309,6 +336,35 @@ export function AssistantView({ configured }: { configured: boolean }) {
     recognitionRef.current?.abort();
     recognitionRef.current = null;
     clearSilenceTimer();
+
+    if (nativeRef.current && modeRef.current === "voice") {
+      const speakLang = detectTextLang(text, sttLangRef.current);
+      await wait(PRE_SPEECH_DELAY_MS);
+      if (gen !== speakGen.current) return;
+      const chunks = splitForSpeech(text);
+      if (!chunks.length) {
+        setPhase("idle");
+        void resumeListeningSoon(gen);
+        return;
+      }
+      setTtsNote(null);
+      setPhase("speaking");
+      for (const chunk of chunks) {
+        if (gen !== speakGen.current) return;
+        const chunkLang = detectTextLang(chunk, speakLang);
+        const result = await nativeRef.current.speak(cleanForSpeech(chunk), chunkLang);
+        if (result === "no-voice") {
+          setTtsNote(chunkLang === "fa" ? t("assistantNoFaVoice") : t("assistantNoEnVoice"));
+          setShowTranscript(true);
+          break;
+        }
+        await wait(80);
+      }
+      if (gen !== speakGen.current) return;
+      setPhase("idle");
+      void resumeListeningSoon(gen);
+      return;
+    }
 
     if (!ttsOk || modeRef.current !== "voice") {
       setPhase("idle");
@@ -403,36 +459,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
     }
   }
 
-  function startListening(opts?: { preserve?: boolean; lang?: "fa" | "en" }) {
-    if (!configured || !sttOk || askLock.current) return;
-    if (phaseRef.current === "thinking" || phaseRef.current === "speaking") return;
-    const speech = window as SpeechWindow;
-    const Ctor = speech.SpeechRecognition || speech.webkitSpeechRecognition;
-    if (!Ctor) return;
-
-    stopSpeech();
-    clearSilenceTimer();
-    recognitionRef.current?.abort();
-    if (!opts?.preserve) {
-      finalTranscript.current = "";
-      interimTranscript.current = "";
-      speechStartedAt.current = 0;
-      lastHeardAt.current = 0;
-      setLiveCaption("");
-      // Keep the last mic language across turns; UI/mic control seeds a new session.
-      if (!sessionRef.current) sttLangRef.current = opts?.lang || micLang;
-      else if (opts?.lang) sttLangRef.current = opts.lang;
-    } else if (opts.lang) {
-      sttLangRef.current = opts.lang;
-    }
-    shouldSendOnEnd.current = true;
-    switchingStt.current = false;
-
-    const recognition = new Ctor();
-    recognition.lang = sttLocale(sttLangRef.current);
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
+  function wireRecognition(recognition: SpeechRecognitionLike) {
     recognition.onspeechstart = () => {
       clearSilenceTimer();
       if (!speechStartedAt.current) speechStartedAt.current = Date.now();
@@ -459,7 +486,6 @@ export function AssistantView({ configured }: { configured: boolean }) {
       const caption = [finals, interim].filter(Boolean).join(" ").trim();
       setLiveCaption(caption);
 
-      // Browser STT is single-locale — switch fa↔en when script clearly disagrees.
       const heardLang = detectTextLang(caption, sttLangRef.current);
       if (heardLang !== sttLangRef.current && caption.replace(/\s/g, "").length >= 3) {
         switchingStt.current = true;
@@ -511,7 +537,84 @@ export function AssistantView({ configured }: { configured: boolean }) {
         setPhase("idle");
       }
     };
+  }
 
+  function startListening(opts?: { preserve?: boolean; lang?: "fa" | "en" }) {
+    if (!configured || (!sttOk && !nativeRef.current) || askLock.current) return;
+    if (phaseRef.current === "thinking" || phaseRef.current === "speaking") return;
+
+    stopSpeech();
+    clearSilenceTimer();
+    recognitionRef.current?.abort();
+    if (!opts?.preserve) {
+      finalTranscript.current = "";
+      interimTranscript.current = "";
+      speechStartedAt.current = 0;
+      lastHeardAt.current = 0;
+      setLiveCaption("");
+      // Keep the last mic language across turns; UI/mic control seeds a new session.
+      if (!sessionRef.current) sttLangRef.current = opts?.lang || micLang;
+      else if (opts?.lang) sttLangRef.current = opts.lang;
+    } else if (opts.lang) {
+      sttLangRef.current = opts.lang;
+    }
+    shouldSendOnEnd.current = true;
+    switchingStt.current = false;
+
+    if (nativeRef.current) {
+      const engine = nativeRef.current;
+      const shim: SpeechRecognitionLike = {
+        lang: sttLocale(sttLangRef.current),
+        continuous: true,
+        interimResults: true,
+        onresult: null,
+        onerror: null,
+        onend: null,
+        onspeechstart: null,
+        onspeechend: null,
+        start() {},
+        stop() {
+          void engine.stopListening().then(() => {
+            shim.onend?.();
+          });
+        },
+        abort() {
+          void engine.stopListening();
+        },
+      };
+      wireRecognition(shim);
+      recognitionRef.current = shim;
+      void engine.listen(
+        sttLangRef.current,
+        (text) => {
+          shim.onresult?.({
+            resultIndex: 0,
+            results: Object.assign([{ 0: { transcript: text }, isFinal: true, length: 1 }], { length: 1 }),
+          });
+        },
+        () => {
+          endSession();
+          setMode("text");
+          setError(t("assistantVoiceError"));
+        },
+      ).then((started) => {
+        if (!started || recognitionRef.current !== shim) return;
+        setPhase("listening");
+        setSessionOn(true);
+        sessionRef.current = true;
+      });
+      return;
+    }
+
+    const speech = window as SpeechWindow;
+    const Ctor = speech.SpeechRecognition || speech.webkitSpeechRecognition;
+    if (!Ctor) return;
+
+    const recognition = new Ctor();
+    recognition.lang = sttLocale(sttLangRef.current);
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    wireRecognition(recognition);
     recognitionRef.current = recognition;
     try {
       recognition.start();
@@ -623,7 +726,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
               <button
                 type="button"
                 onClick={onOrbTap}
-                disabled={phase === "thinking" || (!sttOk && phase === "idle")}
+                disabled={phase === "thinking" || (!voiceReady && phase === "idle")}
                 aria-label={phaseLabel}
                 className="relative z-[1] flex h-44 w-44 items-center justify-center rounded-full outline-none transition active:scale-[0.98] disabled:opacity-50"
               >
@@ -662,7 +765,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
                 {liveCaption ? (
                   <p className="rounded-2xl bg-bg/70 px-3 py-2 text-[15px] leading-6 text-ink backdrop-blur-sm">{liveCaption}</p>
                 ) : phase === "idle" && !sessionOn ? (
-                  <p className="text-sm text-muted">{sttOk ? t("assistantHelloBody") : t("assistantNoMic")}</p>
+                  <p className="text-sm text-muted">{voiceReady ? t("assistantHelloBody") : t("assistantNoMic")}</p>
                 ) : null}
                 {phase === "thinking" ? (
                   <p className="inline-flex items-center gap-2 text-sm text-muted">
@@ -678,11 +781,11 @@ export function AssistantView({ configured }: { configured: boolean }) {
                     {t("assistantEndVoice")}
                   </Button>
                 ) : (
-                  <Button type="button" className="!w-auto px-5" onClick={onOrbTap} disabled={!sttOk}>
+                  <Button type="button" className="!w-auto px-5" onClick={onOrbTap} disabled={!voiceReady}>
                     {t("assistantStartVoice")}
                   </Button>
                 )}
-                {!ttsOk ? <p className="basis-full text-center text-xs text-muted">{t("assistantNoTts")}</p> : null}
+                {!speakReady ? <p className="basis-full text-center text-xs text-muted">{t("assistantNoTts")}</p> : null}
                 {ttsNote ? <p className="basis-full text-center text-xs text-muted">{ttsNote}</p> : null}
               </div>
 
