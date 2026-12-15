@@ -6,7 +6,7 @@
   "scripts": {
     "pages": "node write-shell-pages.mjs",
     "sync": "node write-shell-pages.mjs && cap sync ios",
-    "ios": "node write-shell-pages.mjs && cap sync ios && cap run ios --target \"iPhone 17\""
+    "ios": "node write-shell-pages.mjs && cap sync ios && cap run ios --target-name \"iPhone 17\""
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "9.0.0",
