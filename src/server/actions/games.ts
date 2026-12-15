@@ -720,7 +720,7 @@ export async function resetFaceChangeAction(gameId: string) {
 
 export async function setPhaseAction(gameId: string, to: Phase) {
   const { user, game } = await narratorGame(gameId);
-  if (!canTransition(game.currentPhase as Phase, to) && !user.isAdmin) {
+  if (!canTransition(game.currentPhase as Phase, to) && !user.isGroupAdmin) {
     return { error: "illegal" };
   }
   const data: { currentPhase: string; currentDay?: number; nightStep?: number; speakerIndex?: number } = {

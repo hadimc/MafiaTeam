@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "./db";
 
-export type TokenType = "invite" | "reset";
+export type TokenType = "invite" | "reset" | "verify";
 
 export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -50,6 +50,10 @@ export function inviteUrl(token: string) {
 
 export function resetUrl(token: string) {
   return `${appUrl()}/reset/${token}`;
+}
+
+export function verifyUrl(token: string) {
+  return `${appUrl()}/verify/${token}`;
 }
 
 export async function uniqueUsername(base: string) {

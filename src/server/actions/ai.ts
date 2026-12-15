@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireGroupAdmin } from "@/lib/auth";
 import { getGameForNarrator } from "@/lib/queries";
 import { openSecret, sealSecret } from "@/lib/secretBox";
 import { chatCompletion, errorMessage, loadAiSettings, scheduleAiJudge, sessionSecret } from "@/server/aiJudge";
@@ -30,15 +30,16 @@ function formSettings(formData: FormData) {
 
 /** A blank key field keeps the saved key; an empty base URL turns the AI judge off. */
 export async function saveAiSettingsAction(formData: FormData): Promise<AiSettingsResult> {
-  await requireAdmin();
+  const admin = await requireGroupAdmin();
+  const groupId = admin.activeGroupId!;
   const { baseUrl, model, apiKey, clearKey } = formSettings(formData);
   if (baseUrl && !isHttpUrl(baseUrl)) return { error: "url" };
   if (baseUrl && !model) return { error: "model" };
   const sealed = apiKey ? sealSecret(apiKey, sessionSecret()) : null;
   const key = sealed ? { apiKey: sealed } : clearKey ? { apiKey: "" } : {};
   await prisma.aiSettings.upsert({
-    where: { id: "default" },
-    create: { id: "default", baseUrl, model, ...key },
+    where: { groupId },
+    create: { groupId, baseUrl, model, ...key },
     update: { baseUrl, model, ...key },
   });
   revalidatePath("/admin/ai");
@@ -47,13 +48,14 @@ export async function saveAiSettingsAction(formData: FormData): Promise<AiSettin
 
 /** Sends a tiny chat request with the values in the form (saved key if the field is blank). */
 export async function testAiSettingsAction(formData: FormData): Promise<AiTestResult> {
-  await requireAdmin();
+  const admin = await requireGroupAdmin();
+  const groupId = admin.activeGroupId!;
   const { baseUrl, model, apiKey, clearKey } = formSettings(formData);
   if (!isHttpUrl(baseUrl)) return { error: "Enter a base URL that starts with https:// or http://." };
   if (!model) return { error: "Enter a model name." };
   let key = apiKey;
   if (!key && !clearKey) {
-    const saved = (await loadAiSettings())?.apiKey;
+    const saved = (await loadAiSettings(groupId))?.apiKey;
     if (saved) {
       const opened = openSecret(saved, sessionSecret());
       if (opened === null) return { error: "The saved API key can't be read. Enter it again." };
@@ -76,9 +78,9 @@ export async function testAiSettingsAction(formData: FormData): Promise<AiTestRe
   }
 }
 
-/** Asks the AI judge again for a finished game. Admins only. */
+/** Asks the AI judge again for a finished game. Group admins only. */
 export async function rerunAiJudgeAction(gameId: string) {
-  const user = await requireAdmin();
+  const user = await requireGroupAdmin();
   const game = await getGameForNarrator(gameId, user);
   if (!game || game.status !== "finished" || !game.winningFaction) return { error: "game" as const };
   if (!(await scheduleAiJudge(gameId))) return { error: "notConfigured" as const };

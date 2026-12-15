@@ -13,8 +13,9 @@ const gameWithPlayers = {
   },
 };
 
-export async function listEvents() {
+export async function listEvents(groupId: string) {
   return prisma.event.findMany({
+    where: { groupId },
     orderBy: { date: "asc" },
     include: {
       narrators: { include: { user: true }, orderBy: { createdAt: "asc" } },
@@ -25,9 +26,9 @@ export async function listEvents() {
   });
 }
 
-export async function getFinishedEventRecap(slug: string) {
-  return prisma.event.findUnique({
-    where: { slug },
+export async function getFinishedEventRecap(groupId: string, slug: string) {
+  return prisma.event.findFirst({
+    where: { groupId, slug },
     include: {
       scenario: { select: { name: true, nameEn: true } },
       narrators: true,
@@ -45,9 +46,9 @@ export async function getFinishedEventRecap(slug: string) {
   });
 }
 
-export async function getEventBySlug(slug: string) {
-  return prisma.event.findUnique({
-    where: { slug },
+export async function getEventBySlug(groupId: string, slug: string) {
+  return prisma.event.findFirst({
+    where: { groupId, slug },
     include: {
       narrators: { include: { user: true }, orderBy: { createdAt: "asc" } },
       scenario: { include: { roles: { orderBy: { nightOrder: "asc" } }, exitCards: true } },
@@ -60,9 +61,13 @@ export async function getEventBySlug(slug: string) {
   });
 }
 
-export async function listFinishedGames() {
+export async function listFinishedGames(groupId: string) {
   return prisma.game.findMany({
-    where: { status: "finished", winningFaction: { not: null } },
+    where: {
+      status: "finished",
+      winningFaction: { not: null },
+      event: { groupId },
+    },
     include: {
       event: { include: { narrators: true } },
       players: { include: { user: true } },
@@ -75,53 +80,64 @@ export async function listFinishedGames() {
   });
 }
 
-export async function listScenarios() {
+export async function listScenarios(groupId: string) {
   return prisma.scenario.findMany({
-    where: { active: true },
+    where: { groupId, active: true },
     include: { roles: true },
     orderBy: [{ attendeeCount: "asc" }, { nameEn: "asc" }],
   });
 }
 
-export async function listScenariosForEvent(scenarioId?: string | null) {
-  const active = await listScenarios();
+export async function listScenariosForEvent(groupId: string, scenarioId?: string | null) {
+  const active = await listScenarios(groupId);
   if (!scenarioId || active.some((scenario) => scenario.id === scenarioId)) return active;
-  const extra = await prisma.scenario.findUnique({
-    where: { id: scenarioId },
+  const extra = await prisma.scenario.findFirst({
+    where: { id: scenarioId, groupId },
     include: { roles: true },
   });
   return extra ? [...active, extra] : active;
 }
 
-export async function listAllScenarios() {
+export async function listAllScenarios(groupId: string) {
   return prisma.scenario.findMany({
-    where: { active: true },
+    where: { groupId, active: true },
     include: { roles: true, _count: { select: { events: true } } },
     orderBy: [{ attendeeCount: "asc" }, { nameEn: "asc" }],
   });
 }
 
-export async function getScenario(id: string) {
-  return prisma.scenario.findUnique({
-    where: { id },
+export async function getScenario(groupId: string, id: string) {
+  return prisma.scenario.findFirst({
+    where: { id, groupId },
     include: { roles: true, _count: { select: { events: true } } },
   });
 }
 
-export async function listUsers() {
-  return prisma.user.findMany({ orderBy: { displayNameEn: "asc" } });
+export async function listUsers(groupId: string) {
+  return prisma.user.findMany({
+    where: { memberships: { some: { groupId } } },
+    include: {
+      memberships: { where: { groupId }, take: 1 },
+    },
+    orderBy: { displayNameEn: "asc" },
+  });
 }
 
-export async function listEnabledMembers() {
+export type GroupUserRow = Awaited<ReturnType<typeof listUsers>>[number];
+
+export async function listEnabledMembers(groupId: string) {
   return prisma.user.findMany({
-    where: { enabled: true },
+    where: { enabled: true, memberships: { some: { groupId } } },
     select: { id: true, username: true, displayName: true, displayNameEn: true },
     orderBy: { displayNameEn: "asc" },
   });
 }
 
-export async function listRules() {
-  return prisma.houseRule.findMany({ orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }] });
+export async function listRules(groupId: string) {
+  return prisma.houseRule.findMany({
+    where: { groupId },
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+  });
 }
 
 export function isNarrator(user: { id: string }, event: { narrators: { userId: string }[] }) {
@@ -131,6 +147,7 @@ export function isNarrator(user: { id: string }, event: { narrators: { userId: s
 export { canManageEventScenario } from "./roster";
 
 export async function getGameForNarrator(gameId: string, user: SessionUser) {
+  if (!user.activeGroupId) return null;
   const game = await prisma.game.findUnique({
     where: { id: gameId },
     include: {
@@ -141,8 +158,8 @@ export async function getGameForNarrator(gameId: string, user: SessionUser) {
       draws: { orderBy: { drawnAt: "asc" } },
     },
   });
-  if (!game) return null;
-  if (!user.isAdmin && !isNarrator(user, game.event)) return null;
+  if (!game || game.event.groupId !== user.activeGroupId) return null;
+  if (!user.isGroupAdmin && !isNarrator(user, game.event)) return null;
   return game;
 }
 

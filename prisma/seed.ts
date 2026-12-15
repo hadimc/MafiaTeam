@@ -2,14 +2,8 @@ import bcrypt from "bcryptjs";
 import { copyFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PrismaClient } from "@prisma/client";
-import {
-  EXIT_CARDS,
-  HOUSE_RULES,
-  SCENARIO_PRESETS,
-  defaultConfig,
-  playerCount,
-  roleCreates,
-} from "../src/lib/catalog";
+import { SCENARIO_PRESETS } from "../src/lib/catalog";
+import { seedGroupDefaults } from "../src/lib/groupDefaults";
 import { snapshotFromScenario } from "../src/lib/scenario";
 
 const prisma = new PrismaClient();
@@ -57,10 +51,15 @@ async function main() {
   await prisma.exitCard.deleteMany();
   await prisma.scenario.deleteMany();
   await prisma.houseRule.deleteMany();
+  await prisma.aiSettings.deleteMany();
+  await prisma.groupMembership.deleteMany();
   await prisma.authToken.deleteMany();
+  await prisma.group.deleteMany();
   await prisma.user.deleteMany();
 
   const passwordHash = bcrypt.hashSync(club.password, 10);
+  const now = new Date();
+  const superName = process.env.SUPER_ADMIN_USERNAME?.trim().toLowerCase();
   const createdUsers = [];
   for (const member of club.users) {
     createdUsers.push(
@@ -70,7 +69,8 @@ async function main() {
           email: (member.email || `${member.username}@mafiateam.local`).trim().toLowerCase(),
           displayName: member.displayName,
           displayNameEn: member.displayNameEn,
-          isAdmin: Boolean(member.admin),
+          emailVerifiedAt: now,
+          isSuperAdmin: Boolean(superName && member.username === superName),
           enabled: true,
           passwordHash,
         },
@@ -78,48 +78,47 @@ async function main() {
     );
   }
 
-  const admin = createdUsers.find((user) => user.isAdmin) ?? createdUsers[0];
+  const admin =
+    createdUsers.find((user, i) => club.users[i]?.admin) ?? createdUsers[0];
   const members = createdUsers.filter((user) => user.id !== admin.id);
-  let scenario10Id = "";
-  let scenario14Id = "";
 
-  for (const preset of SCENARIO_PRESETS) {
-    const players = playerCount(preset.roles);
-    if (preset.attendeeCount !== preset.narratorCount + players) {
-      throw new Error(
-        `Preset "${preset.nameEn}" attendees ${preset.attendeeCount} != ${preset.narratorCount} narrators + ${players} players`,
-      );
-    }
-    const created = await prisma.scenario.create({
+  const group = await prisma.group.create({
+    data: {
+      id: "ghahar_group_v1",
+      name: "مافیا بازان قهار",
+      nameEn: "Ghahar Mafia",
+      slug: "ghahar",
+      createdById: admin.id,
+    },
+  });
+
+  for (let i = 0; i < createdUsers.length; i++) {
+    const user = createdUsers[i];
+    const isAdmin = Boolean(club.users[i]?.admin) || user.id === admin.id;
+    await prisma.groupMembership.create({
       data: {
-        name: preset.name,
-        nameEn: preset.nameEn,
-        description: preset.notes,
-        descriptionEn: preset.notesEn,
-        attendeeCount: preset.attendeeCount,
-        narratorCount: preset.narratorCount,
-        supportedPlayerCount: players,
-        configuration: JSON.stringify(defaultConfig(preset.roles)),
-        roles: { create: roleCreates(preset.roles) },
-        exitCards: {
-          create: EXIT_CARDS.map(([key, name, nameEn, description, descriptionEn]) => ({
-            key, name, nameEn, description, descriptionEn,
-          })),
-        },
+        userId: user.id,
+        groupId: group.id,
+        role: isAdmin ? "admin" : "member",
       },
     });
-    if (preset.attendeeCount === 10) scenario10Id = created.id;
-    if (preset.attendeeCount === 14) scenario14Id = created.id;
   }
 
-  const scenario10 = await prisma.scenario.findUniqueOrThrow({
-    where: { id: scenario10Id },
+  await seedGroupDefaults(group.id);
+
+  const scenario10 = await prisma.scenario.findFirstOrThrow({
+    where: { groupId: group.id, attendeeCount: 10 },
     include: { roles: true, exitCards: true },
+  });
+  const scenario14 = await prisma.scenario.findFirst({
+    where: { groupId: group.id, attendeeCount: 14 },
+    select: { id: true },
   });
 
   const tenPlayers = members.slice(0, 9);
   if (tenPlayers.length === 9) {
     await seedFinishedNight({
+      groupId: group.id,
       slug: "friday-mafia-jul-10",
       title: "مافیای جمعه — ۱۰ ژوئیه",
       titleEn: "Friday Mafia — July 10",
@@ -135,6 +134,7 @@ async function main() {
     });
 
     await seedFinishedNight({
+      groupId: group.id,
       slug: "friday-mafia-aug-7",
       title: "مافیای جمعه — ۷ اوت",
       titleEn: "Friday Mafia — August 7",
@@ -152,6 +152,7 @@ async function main() {
 
   const event = await prisma.event.create({
     data: {
+      groupId: group.id,
       slug: "friday-mafia-aug-21",
       title: "مافیای جمعه — ۲۱ اوت",
       titleEn: "Friday Mafia — August 21",
@@ -160,7 +161,7 @@ async function main() {
       locationEn: "The clubhouse",
       status: "registration_open",
       createdById: admin.id,
-      scenarioId: scenario14Id || scenario10Id,
+      scenarioId: scenario14?.id || scenario10.id,
       narrators: { create: [{ userId: admin.id }] },
     },
   });
@@ -175,16 +176,7 @@ async function main() {
     });
   }
 
-  await prisma.houseRule.createMany({
-    data: HOUSE_RULES.map((rule, i) => ({
-      title: rule.title,
-      titleEn: rule.titleEn,
-      body: rule.body,
-      bodyEn: rule.bodyEn,
-      sortOrder: i + 1,
-    })),
-  });
-
+  console.log(`Seeded Group ${group.name} (${group.slug})`);
   console.log(`Seeded ${club.users.length} club members from prisma/club.local.json`);
   console.log(`Seeded ${SCENARIO_PRESETS.length} scenarios (10–18 attendees)`);
   console.log(`Temp password: (see prisma/club.local.json)`);
@@ -221,6 +213,7 @@ type SeedScenario = {
 };
 
 async function seedFinishedNight(input: {
+  groupId: string;
   slug: string;
   title: string;
   titleEn: string;
@@ -241,6 +234,7 @@ async function seedFinishedNight(input: {
 
   const event = await prisma.event.create({
     data: {
+      groupId: input.groupId,
       slug: input.slug,
       title: input.title,
       titleEn: input.titleEn,

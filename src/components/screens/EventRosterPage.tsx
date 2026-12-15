@@ -29,7 +29,7 @@ export function EventRosterPage({
 }) {
   const { t, n, pick } = useLang();
   const { narrators, players } = splitRoster(event.registrations, event);
-  const canEdit = user.isAdmin && isRosterOpen(event.status);
+  const canEdit = user.isGroupAdmin && isRosterOpen(event.status);
   const onRemove = canEdit ? (userId: string) => void removePlayerFromEventAction(event.id, userId) : undefined;
   return (
     <div className="flex flex-1 flex-col gap-5">

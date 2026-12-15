@@ -183,7 +183,7 @@ export function DashboardView({
           hint={pastCount ? `${n(pastCount)} ${t("gamesWord")}` : t("noPastNights")}
         />
         <ListRow href="/rules" icon="book" label={t("houseRules")} />
-        {user.isAdmin ? <ListRow href="/admin/events" icon="plus" label={t("hostNight")} /> : null}
+        {user.isGroupAdmin ? <ListRow href="/admin/events" icon="plus" label={t("hostNight")} /> : null}
       </ListGroup>
     </div>
   );

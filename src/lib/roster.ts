@@ -11,10 +11,10 @@ export function isEventNarrator(userId: string, event: { narrators: NarratorRef[
 }
 
 export function canManageEventScenario(
-  user: { id: string; isAdmin: boolean },
+  user: { id: string; isGroupAdmin: boolean },
   event: { narrators: NarratorRef[] },
 ) {
-  return user.isAdmin || isEventNarrator(user.id, event);
+  return user.isGroupAdmin || isEventNarrator(user.id, event);
 }
 
 export function splitRoster<T extends { userId: string }>(

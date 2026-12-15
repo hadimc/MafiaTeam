@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireGroupAdmin } from "@/lib/auth";
 import {
   EXIT_CARDS,
   defaultConfig,
@@ -28,15 +28,17 @@ function parseMeta(formData: FormData) {
 }
 
 export async function createScenarioAction(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireGroupAdmin();
+  const groupId = admin.activeGroupId!;
   const { name, nameEn, description, descriptionEn, narratorCount, qty, players, attendeeCount } = parseMeta(formData);
   if (!nameEn) return { error: "missing" };
   if (players < 1) return { error: "roles" };
-  const exists = await prisma.scenario.findUnique({ where: { nameEn } });
+  const exists = await prisma.scenario.findFirst({ where: { groupId, nameEn } });
   if (exists) return { error: "exists" };
 
   const scenario = await prisma.scenario.create({
     data: {
+      groupId,
       name,
       nameEn,
       description,
@@ -62,11 +64,14 @@ export async function createScenarioAction(formData: FormData) {
 }
 
 export async function updateScenarioAction(id: string, formData: FormData) {
-  await requireAdmin();
+  const admin = await requireGroupAdmin();
+  const groupId = admin.activeGroupId!;
+  const existing = await prisma.scenario.findFirst({ where: { id, groupId } });
+  if (!existing) return { error: "not_found" };
   const { name, nameEn, description, descriptionEn, narratorCount, qty, players, attendeeCount } = parseMeta(formData);
   if (!nameEn) return { error: "missing" };
   if (players < 1) return { error: "roles" };
-  const clash = await prisma.scenario.findFirst({ where: { nameEn, NOT: { id } } });
+  const clash = await prisma.scenario.findFirst({ where: { groupId, nameEn, NOT: { id } } });
   if (clash) return { error: "exists" };
 
   await prisma.$transaction([
@@ -93,8 +98,11 @@ export async function updateScenarioAction(id: string, formData: FormData) {
 }
 
 export async function deleteScenarioAction(id: string) {
-  await requireAdmin();
-  const used = await prisma.event.count({ where: { scenarioId: id } });
+  const admin = await requireGroupAdmin();
+  const groupId = admin.activeGroupId!;
+  const existing = await prisma.scenario.findFirst({ where: { id, groupId } });
+  if (!existing) return { error: "not_found" };
+  const used = await prisma.event.count({ where: { scenarioId: id, groupId } });
   if (used > 0) return { error: "in_use" };
   await prisma.scenario.delete({ where: { id } });
   revalidatePath("/admin/scenarios");

@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requireAdmin } from "@/lib/auth";
+import { requireGroupAdmin } from "@/lib/auth";
 
 function ruleFields(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
@@ -13,28 +13,38 @@ function ruleFields(formData: FormData) {
 }
 
 export async function createRuleAction(formData: FormData) {
-  await requireAdmin();
+  const admin = await requireGroupAdmin();
+  const groupId = admin.activeGroupId!;
   const fields = ruleFields(formData);
   if (!fields.title || !fields.body) return;
-  const last = await prisma.houseRule.findFirst({ orderBy: { sortOrder: "desc" } });
+  const last = await prisma.houseRule.findFirst({
+    where: { groupId },
+    orderBy: { sortOrder: "desc" },
+  });
   await prisma.houseRule.create({
-    data: { ...fields, sortOrder: (last?.sortOrder ?? 0) + 1 },
+    data: { ...fields, groupId, sortOrder: (last?.sortOrder ?? 0) + 1 },
   });
   revalidatePath("/admin/rules");
   revalidatePath("/rules");
 }
 
 export async function updateRuleAction(id: string, formData: FormData) {
-  await requireAdmin();
+  const admin = await requireGroupAdmin();
+  const groupId = admin.activeGroupId!;
   const fields = ruleFields(formData);
   if (!fields.title || !fields.body) return;
+  const existing = await prisma.houseRule.findFirst({ where: { id, groupId } });
+  if (!existing) return;
   await prisma.houseRule.update({ where: { id }, data: fields });
   revalidatePath("/admin/rules");
   revalidatePath("/rules");
 }
 
 export async function deleteRuleAction(id: string) {
-  await requireAdmin();
+  const admin = await requireGroupAdmin();
+  const groupId = admin.activeGroupId!;
+  const existing = await prisma.houseRule.findFirst({ where: { id, groupId } });
+  if (!existing) return;
   await prisma.houseRule.delete({ where: { id } });
   revalidatePath("/admin/rules");
   revalidatePath("/rules");

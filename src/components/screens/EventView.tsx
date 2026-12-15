@@ -153,7 +153,7 @@ export function EventView({
 
   const registered = event.registrations.some((r) => r.userId === user.id);
   const amNarrator = event.narrators.some((row) => row.userId === user.id);
-  const manage = amNarrator || user.isAdmin;
+  const manage = amNarrator || user.isGroupAdmin;
   const { narrators, players } = splitRoster(event.registrations, event);
   const game = event.games[0];
   const gameId = game?.id;
@@ -257,7 +257,7 @@ export function EventView({
 
   const seenCount = game?.players.filter((player) => player.revealedAt).length ?? 0;
   const location = pick(event.location, event.locationEn);
-  const showMore = user.isAdmin || amNarrator;
+  const showMore = user.isGroupAdmin || amNarrator;
 
   return (
     <div className="flex flex-1 flex-col gap-5">
@@ -318,7 +318,7 @@ export function EventView({
               seat="narrator"
               canSwitch={rosterOpen && registered}
               onSwitch={switchSeat}
-              onRemove={user.isAdmin && rosterOpen ? (id) => void removePlayerFromEventAction(event.id, id) : undefined}
+              onRemove={user.isGroupAdmin && rosterOpen ? (id) => void removePlayerFromEventAction(event.id, id) : undefined}
             />
             <Roster
               title={`${t("players")} · ${n(players.length)}`}
@@ -327,12 +327,12 @@ export function EventView({
               seat="player"
               canSwitch={rosterOpen && registered}
               onSwitch={switchSeat}
-              onRemove={user.isAdmin && rosterOpen ? (id) => void removePlayerFromEventAction(event.id, id) : undefined}
+              onRemove={user.isGroupAdmin && rosterOpen ? (id) => void removePlayerFromEventAction(event.id, id) : undefined}
             />
-            {user.isAdmin && rosterOpen ? (
+            {user.isGroupAdmin && rosterOpen ? (
               <AddPlayerForm eventId={event.id} members={members} registeredIds={event.registrations.map((row) => row.userId)} />
             ) : null}
-            {user.isAdmin && rosterOpen ? <ShareJoinLink slug={event.slug} /> : null}
+            {user.isGroupAdmin && rosterOpen ? <ShareJoinLink slug={event.slug} /> : null}
             {amNarrator && rosterOpen ? (
               <Button variant="quiet" size="sm" onClick={() => void leaveEventAction(event.id)}>
                 {t("cantCome")}
@@ -491,7 +491,7 @@ export function EventView({
                       .join("، ")}
                   </p>
                 ) : null}
-                {amNarrator || user.isAdmin ? (
+                {amNarrator || user.isGroupAdmin ? (
                   <Button size="lg" href={`/games/${game.id}/narrator`}>
                     <Icon name="play" className="h-5 w-5" />
                     {live ? t("continueNarrating") : t("startGame")}
@@ -527,9 +527,9 @@ export function EventView({
 
       <Sheet open={sheet === "more"} onClose={() => setSheet(null)} title={t("more")}>
         <div className="space-y-3 pb-3">
-          {user.isAdmin && !past ? <ShareJoinLink slug={event.slug} /> : null}
+          {user.isGroupAdmin && !past ? <ShareJoinLink slug={event.slug} /> : null}
           <ListGroup>
-            {user.isAdmin && !amNarrator && gameId && dealtCards ? (
+            {user.isGroupAdmin && !amNarrator && gameId && dealtCards ? (
               <ListRow href={`/games/${gameId}/narrator`} icon="play" label={t("openNarratorScreen")} />
             ) : null}
             {manage && canDeal(event.status) ? (
@@ -538,13 +538,13 @@ export function EventView({
             {manage && dealtCards && !past ? (
               <ListRow icon="undo" label={t("backToSetup")} hint={t("backToSetupHint")} onClick={() => setSheet("reopen")} />
             ) : null}
-            {user.isAdmin && game && winner && !past ? (
+            {user.isGroupAdmin && game && winner && !past ? (
               <ListRow icon="flag" label={t("closeGame")} onClick={() => void closeGameAction(game.id)} />
             ) : null}
-            {user.isAdmin && game && (!amNarrator || past) ? (
+            {user.isGroupAdmin && game && (!amNarrator || past) ? (
               <ListRow icon="flag" label={winner ? t("changeWinner") : t("endGame")} onClick={() => setSheet("end")} />
             ) : null}
-            {user.isAdmin && game ? (
+            {user.isGroupAdmin && game ? (
               <ListRow icon="reset" tone="danger" label={t("resetGame")} onClick={() => setSheet("reset")} />
             ) : null}
             <ListRow href="/dashboard" icon="home" label={t("backHome")} />

@@ -1,12 +1,12 @@
 import { notFound } from "next/navigation";
-import { requireAdmin } from "@/lib/auth";
+import { requireGroupAdmin } from "@/lib/auth";
 import { getScenario } from "@/lib/queries";
 import { ScenarioEditor } from "@/components/screens/ScenarioEditor";
 
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
-  await requireAdmin();
+  const user = await requireGroupAdmin();
   const { id } = await params;
-  const scenario = await getScenario(id);
+  const scenario = await getScenario(user.activeGroupId!, id);
   if (!scenario) notFound();
   return (
     <ScenarioEditor

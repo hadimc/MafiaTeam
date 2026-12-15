@@ -5,11 +5,15 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
 import { clearSession, safeNextPath, setSession } from "@/lib/auth";
+import { verifyCaptcha } from "@/lib/captcha";
+import { sendMail } from "@/lib/mail";
 import { issuePasswordReset } from "@/lib/passwordReset";
 import { hitRateLimit } from "@/lib/rateLimit";
+import { issueToken, uniqueUsername, verifyUrl, consumeToken } from "@/lib/tokens";
 
 export type AuthState = { error?: string } | null;
 export type ForgotState = { error?: string; sent?: boolean } | null;
+export type SignupState = { error?: string; sent?: boolean } | null;
 
 const RESET_COOLDOWN_MS = 60_000;
 
@@ -18,6 +22,14 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   const password = String(formData.get("password") ?? "");
   if (!login || !password) return { error: "missing" };
 
+  const ip = await requestIp();
+  if (
+    hitRateLimit(`login:id:${login}`, 15 * 60 * 1000, 20) ||
+    hitRateLimit(`login:ip:${ip}`, 15 * 60 * 1000, 40)
+  ) {
+    return { error: "rate" };
+  }
+
   const user = await prisma.user.findFirst({
     where: { OR: [{ username: login }, { email: login }] },
   });
@@ -25,13 +37,14 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   if (!user.enabled) return { error: "disabled" };
   if (!bcrypt.compareSync(password, user.passwordHash)) return { error: "invalid" };
 
-  await setSession({
-    id: user.id,
-    username: user.username,
-    displayName: user.displayName,
-    displayNameEn: user.displayNameEn,
-    isAdmin: user.isAdmin,
+  const memberships = await prisma.groupMembership.findMany({
+    where: { userId: user.id },
+    select: { groupId: true },
   });
+  const { pickActiveGroupId } = await import("@/lib/group");
+  const activeGroupId = pickActiveGroupId(memberships, null);
+
+  await setSession({ id: user.id, activeGroupId });
   redirect(safeNextPath(String(formData.get("next") ?? "")));
 }
 
@@ -83,4 +96,81 @@ export async function requestPasswordResetAction(
     console.info("[auth] password reset issued; email was not sent");
   }
   return { sent: true };
+}
+
+export async function signupAction(
+  _prev: SignupState,
+  formData: FormData,
+): Promise<SignupState> {
+  const usernameRaw = String(formData.get("username") ?? "").trim().toLowerCase();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  const displayName = String(formData.get("displayName") ?? "").trim();
+  const displayNameEn = String(formData.get("displayNameEn") ?? "").trim() || displayName;
+  const password = String(formData.get("password") ?? "");
+  const captchaToken = String(formData.get("cf-turnstile-response") ?? formData.get("captcha") ?? "");
+
+  if (!usernameRaw || !email || !displayName || password.length < 8) {
+    return { error: "missing" };
+  }
+
+  const ip = await requestIp();
+  if (
+    hitRateLimit(`signup:ip:${ip}`, 60 * 60 * 1000, 10) ||
+    hitRateLimit(`signup:email:${email}`, 60 * 60 * 1000, 3)
+  ) {
+    return { error: "rate" };
+  }
+
+  if (!(await verifyCaptcha(captchaToken))) return { error: "captcha" };
+
+  const username = await uniqueUsername(usernameRaw);
+  const existing = await prisma.user.findFirst({
+    where: { OR: [{ email }, { username: usernameRaw }] },
+  });
+  if (existing) return { error: "taken" };
+
+  const user = await prisma.user.create({
+    data: {
+      username,
+      email,
+      displayName,
+      displayNameEn,
+      passwordHash: bcrypt.hashSync(password, 10),
+      enabled: true,
+      emailVerifiedAt: null,
+    },
+  });
+
+  const token = await issueToken(user.id, "verify", 48);
+  const url = verifyUrl(token);
+  const mail = await sendMail({
+    to: email,
+    subject: "Verify your MafiaTeam email",
+    text: `Verify your email for MafiaTeam:\n${url}\nThis link expires in 48 hours.`,
+  });
+  if (!mail.delivered && process.env.NODE_ENV !== "production") {
+    console.info("[auth] verify URL (dev only):", url);
+  }
+
+  await setSession({ id: user.id, activeGroupId: null });
+  return { sent: true };
+}
+
+export async function verifyEmailAction(token: string) {
+  const user = await consumeToken(token, "verify");
+  if (!user) return { error: "invalid" as const };
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { emailVerifiedAt: new Date() },
+  });
+  const memberships = await prisma.groupMembership.findMany({
+    where: { userId: user.id },
+    select: { groupId: true },
+  });
+  const { pickActiveGroupId } = await import("@/lib/group");
+  await setSession({
+    id: user.id,
+    activeGroupId: pickActiveGroupId(memberships, null),
+  });
+  redirect("/dashboard");
 }

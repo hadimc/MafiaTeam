@@ -1,12 +1,12 @@
 import { cookies } from "next/headers";
-import { requireUser } from "@/lib/auth";
+import { requireActiveGroup } from "@/lib/auth";
 import { listRules } from "@/lib/queries";
 import { LANG_COOKIE, readLangCookie, t } from "@/lib/i18n";
 import { PageHeader, Panel } from "@/components/ui";
 
 export default async function Page() {
-  await requireUser();
-  const [rules, store] = await Promise.all([listRules(), cookies()]);
+  const { groupId } = await requireActiveGroup();
+  const [rules, store] = await Promise.all([listRules(groupId), cookies()]);
   const lang = readLangCookie(store.get(LANG_COOKIE)?.value);
   const fa = lang === "fa";
   return (

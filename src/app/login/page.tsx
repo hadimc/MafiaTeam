@@ -46,6 +46,10 @@ function LoginForm() {
             {t("login")}
           </Button>
           <p className="text-center text-[15px]">
+            <Link href="/signup" className="font-semibold text-accent">
+              {t("signup")}
+            </Link>
+            {" · "}
             <Link href="/forgot" className="font-semibold text-accent">
               {t("forgotPassword")}
             </Link>

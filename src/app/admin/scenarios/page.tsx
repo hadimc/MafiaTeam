@@ -1,10 +1,10 @@
-import { requireAdmin } from "@/lib/auth";
+import { requireGroupAdmin } from "@/lib/auth";
 import { listAllScenarios } from "@/lib/queries";
 import { AdminScenarios } from "@/components/screens/AdminScenarios";
 
 export default async function Page() {
-  await requireAdmin();
-  const scenarios = await listAllScenarios();
+  const user = await requireGroupAdmin();
+  const scenarios = await listAllScenarios(user.activeGroupId!);
   return (
     <AdminScenarios
       scenarios={scenarios.map((scenario) => ({

@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "./db";
+import { pickActiveGroupId } from "./group";
 
 const COOKIE = "mt_session";
 
@@ -10,7 +11,14 @@ export type SessionUser = {
   username: string;
   displayName: string;
   displayNameEn: string;
-  isAdmin: boolean;
+  isSuperAdmin: boolean;
+  activeGroupId: string | null;
+  isGroupAdmin: boolean;
+};
+
+type SessionPayload = {
+  id: string;
+  activeGroupId?: string | null;
 };
 
 function secret() {
@@ -19,8 +27,14 @@ function secret() {
   return new TextEncoder().encode(value);
 }
 
-export async function setSession(user: SessionUser) {
-  const token = await new SignJWT(user)
+export async function setSession(input: {
+  id: string;
+  activeGroupId?: string | null;
+}) {
+  const token = await new SignJWT({
+    id: input.id,
+    activeGroupId: input.activeGroupId ?? null,
+  } satisfies SessionPayload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("14d")
@@ -39,6 +53,29 @@ export async function clearSession() {
   jar.delete(COOKIE);
 }
 
+async function loadSessionUser(payload: SessionPayload): Promise<SessionUser | null> {
+  const user = await prisma.user.findUnique({
+    where: { id: payload.id },
+    include: {
+      memberships: { select: { groupId: true, role: true } },
+    },
+  });
+  if (!user || !user.enabled) return null;
+
+  const activeGroupId = pickActiveGroupId(user.memberships, payload.activeGroupId);
+  const activeMembership = user.memberships.find((m) => m.groupId === activeGroupId);
+
+  return {
+    id: user.id,
+    username: user.username,
+    displayName: user.displayName,
+    displayNameEn: user.displayNameEn,
+    isSuperAdmin: user.isSuperAdmin,
+    activeGroupId,
+    isGroupAdmin: activeMembership?.role === "admin",
+  };
+}
+
 export async function getSessionUser(): Promise<SessionUser | null> {
   const jar = await cookies();
   const token = jar.get(COOKIE)?.value;
@@ -47,15 +84,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const { payload } = await jwtVerify(token, secret());
     const id = String(payload.id ?? "");
     if (!id) return null;
-    const user = await prisma.user.findUnique({ where: { id } });
-    if (!user || !user.enabled) return null;
-    return {
-      id: user.id,
-      username: user.username,
-      displayName: user.displayName,
-      displayNameEn: user.displayNameEn,
-      isAdmin: user.isAdmin,
-    };
+    return loadSessionUser({
+      id,
+      activeGroupId: payload.activeGroupId ? String(payload.activeGroupId) : null,
+    });
   } catch {
     return null;
   }
@@ -64,9 +96,10 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 export async function requireUser(next?: string) {
   const user = await getSessionUser();
   if (!user) {
-    const dest = next && next.startsWith("/") && !next.startsWith("//")
-      ? `/login?next=${encodeURIComponent(next)}`
-      : "/login";
+    const dest =
+      next && next.startsWith("/") && !next.startsWith("//")
+        ? `/login?next=${encodeURIComponent(next)}`
+        : "/login";
     redirect(dest);
   }
   return user;
@@ -78,10 +111,38 @@ export function safeNextPath(raw: string | null | undefined) {
   return raw;
 }
 
-export async function requireAdmin() {
+/** Group admin of the active Group. Replaces legacy requireAdmin. */
+export async function requireGroupAdmin() {
   const user = await requireUser();
-  if (!user.isAdmin) redirect("/dashboard");
+  if (!user.activeGroupId || !user.isGroupAdmin) redirect("/dashboard");
   return user;
+}
+
+/** @deprecated Use requireGroupAdmin — alias during migration. */
+export const requireAdmin = requireGroupAdmin;
+
+export async function requireSuperAdmin() {
+  const user = await requireUser();
+  if (!user.isSuperAdmin) redirect("/dashboard");
+  return user;
+}
+
+export async function requireActiveGroup() {
+  const user = await requireUser();
+  if (!user.activeGroupId) redirect("/dashboard");
+  return { user, groupId: user.activeGroupId };
+}
+
+export async function setActiveGroupId(userId: string, groupId: string | null) {
+  if (groupId) {
+    const membership = await prisma.groupMembership.findUnique({
+      where: { userId_groupId: { userId, groupId } },
+      select: { id: true },
+    });
+    if (!membership) return false;
+  }
+  await setSession({ id: userId, activeGroupId: groupId });
+  return true;
 }
 
 export function locName(user: { displayName: string; displayNameEn: string }) {

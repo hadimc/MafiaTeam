@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { requireActiveGroup } from "@/lib/auth";
 import { getEventBySlug, listRules } from "@/lib/queries";
 import { hasFinalizedScenario } from "@/lib/stats";
 import { notFound } from "next/navigation";
@@ -8,10 +8,10 @@ export const dynamic = "force-dynamic";
 
 export default async function EventBriefingPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  await requireUser(`/events/${slug}/briefing`);
-  const event = await getEventBySlug(slug);
+  const { groupId } = await requireActiveGroup();
+  const event = await getEventBySlug(groupId, slug);
   if (!event || !hasFinalizedScenario(event.status) || !event.scenario) notFound();
-  const rules = await listRules();
+  const rules = await listRules(groupId);
   return (
     <EventBriefing
       event={JSON.parse(

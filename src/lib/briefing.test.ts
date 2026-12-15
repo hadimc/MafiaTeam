@@ -53,9 +53,9 @@ test("briefingRoles keeps only positive quantities in catalog order", () => {
 
 test("admins can finalize a scenario without attending or narrating", () => {
   const event = { narrators: [{ userId: "alex" }] };
-  assert.equal(canManageEventScenario({ id: "admin", isAdmin: true }, event), true);
-  assert.equal(canManageEventScenario({ id: "admin", isAdmin: false }, event), false);
-  assert.equal(canManageEventScenario({ id: "alex", isAdmin: false }, event), true);
+  assert.equal(canManageEventScenario({ id: "admin", isGroupAdmin: true }, event), true);
+  assert.equal(canManageEventScenario({ id: "admin", isGroupAdmin: false }, event), false);
+  assert.equal(canManageEventScenario({ id: "alex", isGroupAdmin: false }, event), true);
 });
 
 test("lock-in briefing uses the revised table, not a player-count preset", () => {

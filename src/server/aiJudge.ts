@@ -16,7 +16,7 @@ import { openSecret } from "@/lib/secretBox";
 import { withZodiacRoleCopy, zodiacRulesFromSnapshot } from "@/lib/zodiac";
 
 export type AiConfig = { baseUrl: string; model: string; apiKey: string };
-type ChatMessage = { role: "system" | "user"; content: string };
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
 export type GameForReport = {
   scenarioSnapshot: string;
@@ -30,20 +30,18 @@ export type GameForReport = {
   draws: ReportDraw[];
 };
 
-const SETTINGS_ID = "default";
-
 export function sessionSecret() {
   const value = process.env.SESSION_SECRET;
   if (!value) throw new Error("SESSION_SECRET is not set");
   return value;
 }
 
-export function loadAiSettings() {
-  return prisma.aiSettings.findUnique({ where: { id: SETTINGS_ID } });
+export function loadAiSettings(groupId: string) {
+  return prisma.aiSettings.findUnique({ where: { groupId } });
 }
 
-export async function loadAiConfig(): Promise<AiConfig | null> {
-  const row = await loadAiSettings();
+export async function loadAiConfig(groupId: string): Promise<AiConfig | null> {
+  const row = await loadAiSettings(groupId);
   if (!row?.baseUrl || !row.model) return null;
   let apiKey = "";
   if (row.apiKey) {
@@ -147,11 +145,11 @@ async function judgeGame(gameId: string, requestedAt: Date) {
   const current = { id: gameId, aiRequestedAt: requestedAt };
   let model: string | null = null;
   try {
-    const config = await loadAiConfig();
-    if (!config) throw new Error("The AI endpoint is not set up.");
-    model = config.model;
     const game = await loadGameForReport(gameId);
     if (!game) return;
+    const config = await loadAiConfig(game.event.groupId);
+    if (!config) throw new Error("The AI endpoint is not set up.");
+    model = config.model;
     const input = gameReportInput(game);
     const reply = await chatCompletion(config, [
       { role: "system", content: buildJudgeSystemPrompt(input) },
@@ -184,7 +182,12 @@ async function judgeGame(gameId: string, requestedAt: Date) {
  */
 export async function scheduleAiJudge(gameId: string) {
   try {
-    const settings = await loadAiSettings();
+    const game = await prisma.game.findUnique({
+      where: { id: gameId },
+      select: { event: { select: { groupId: true } } },
+    });
+    if (!game) return false;
+    const settings = await loadAiSettings(game.event.groupId);
     if (!settings?.baseUrl || !settings.model) return false;
     const requestedAt = new Date();
     await prisma.game.update({

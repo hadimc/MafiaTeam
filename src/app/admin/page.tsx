@@ -1,24 +1,27 @@
-import { requireAdmin } from "@/lib/auth";
-import { listEvents, listRules, listScenarios, listUsers } from "@/lib/queries";
+import { requireGroupAdmin } from "@/lib/auth";
+import { listUsers, listEvents, listScenarios, listRules } from "@/lib/queries";
 import { loadAiSettings } from "@/server/aiJudge";
 import { AdminHome } from "@/components/screens/AdminHome";
 
-export default async function Page() {
-  await requireAdmin();
+export const dynamic = "force-dynamic";
+
+export default async function AdminPage() {
+  const user = await requireGroupAdmin();
+  const groupId = user.activeGroupId!;
   const [users, events, scenarios, rules, ai] = await Promise.all([
-    listUsers(),
-    listEvents(),
-    listScenarios(),
-    listRules(),
-    loadAiSettings(),
+    listUsers(groupId),
+    listEvents(groupId),
+    listScenarios(groupId),
+    listRules(groupId),
+    loadAiSettings(groupId),
   ]);
   return (
     <AdminHome
-      users={users.length}
       events={events.length}
+      users={users.length}
       scenarios={scenarios.length}
       rules={rules.length}
-      aiModel={ai?.baseUrl && ai.model ? ai.model : null}
+      aiModel={ai?.baseUrl && ai?.model ? ai.model : null}
     />
   );
 }

@@ -74,7 +74,7 @@ export async function pullGameAction(gameId: string, seen: string) {
     },
   });
   if (!game) return seen;
-  if (!user.isAdmin && !isNarrator(user, game.event)) return seen;
+  if (!user.isGroupAdmin && !isNarrator(user, game.event)) return seen;
 
   const stamp = gameSyncStamp(game);
   if (seen && stamp !== seen) refresh();

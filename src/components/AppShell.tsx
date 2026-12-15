@@ -30,8 +30,11 @@ export function AppShell({
     },
     { href: "/rankings", icon: "trophy", label: t("rankings"), match: (p) => p === "/rankings" },
     { href: "/profile", icon: "user", label: t("me"), match: (p) => p === "/profile" || p === "/rules" },
-    ...(user?.isAdmin
+    ...(user?.isGroupAdmin
       ? [{ href: "/admin", icon: "shield" as const, label: t("admin"), match: (p: string) => p.startsWith("/admin") }]
+      : []),
+    ...(user?.isSuperAdmin
+      ? [{ href: "/platform", icon: "shield" as const, label: t("platform"), match: (p: string) => p.startsWith("/platform") }]
       : []),
   ];
 
@@ -39,7 +42,7 @@ export function AppShell({
     <div className="min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col">
         <div
-          className={`flex shrink-0 justify-end px-4 pt-2 ${fullScreen ? "safe-top border-b border-line bg-bg" : ""}`}
+          className={`flex shrink-0 items-center justify-end gap-2 px-4 pt-2 ${fullScreen ? "safe-top border-b border-line bg-bg" : ""}`}
         >
           <LangToggle />
         </div>

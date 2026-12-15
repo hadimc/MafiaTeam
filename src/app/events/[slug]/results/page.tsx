@@ -1,4 +1,4 @@
-import { requireUser } from "@/lib/auth";
+import { requireActiveGroup } from "@/lib/auth";
 import { getFinishedEventRecap, isNarrator } from "@/lib/queries";
 import { notFound } from "next/navigation";
 import { EventResults } from "@/components/screens/EventResults";
@@ -16,12 +16,12 @@ function aiStale(status: string | null, requestedAt: Date | null) {
 
 export default async function EventResultsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const user = await requireUser(`/events/${slug}/results`);
-  const event = await getFinishedEventRecap(slug);
+  const { user, groupId } = await requireActiveGroup();
+  const event = await getFinishedEventRecap(groupId, slug);
   const game = event?.games[0];
   if (!event || event.status !== "finished" || !game?.winningFaction) notFound();
-  const canManage = user.isAdmin || isNarrator(user, event);
-  const ai = canManage ? await loadAiSettings() : null;
+  const canManage = user.isGroupAdmin || isNarrator(user, event);
+  const ai = canManage ? await loadAiSettings(groupId) : null;
 
   return (
     <EventResults
@@ -79,7 +79,7 @@ export default async function EventResultsPage({ params }: { params: Promise<{ s
         canManage
             ? {
               configured: Boolean(ai?.baseUrl && ai.model),
-              canAsk: user.isAdmin,
+              canAsk: user.isGroupAdmin,
               report: standaloneReport(gameReportInput({ ...game, event })),
             }
           : null

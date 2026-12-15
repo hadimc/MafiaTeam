@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/db";
-import { requireAdmin, requireUser } from "@/lib/auth";
+import { getSessionUser, requireAdmin, requireUser } from "@/lib/auth";
 import { parseConfig } from "@/engine";
 import { getEventBySlug, canManageEventScenario, isNarrator } from "@/lib/queries";
 import { MAX_NARRATORS } from "@/lib/roster";
@@ -34,9 +34,12 @@ function touchEvent(slug: string) {
   revalidatePath("/dashboard");
 }
 
+/** Loads an event only if it belongs to the caller's active Group. */
 async function eventWithNarrators(eventId: string) {
-  return prisma.event.findUnique({
-    where: { id: eventId },
+  const user = await getSessionUser();
+  if (!user?.activeGroupId) return null;
+  return prisma.event.findFirst({
+    where: { id: eventId, groupId: user.activeGroupId },
     include: { narrators: true },
   });
 }
@@ -82,10 +85,10 @@ async function renumberPlayerSeats(eventId: string) {
 }
 
 function canManageRoster(
-  actor: { id: string; isAdmin: boolean },
+  actor: { id: string; isGroupAdmin: boolean },
   event: { createdById: string; narrators: { userId: string }[] },
 ) {
-  return actor.isAdmin || event.createdById === actor.id || isNarrator(actor, event);
+  return actor.isGroupAdmin || event.createdById === actor.id || isNarrator(actor, event);
 }
 
 export async function joinEventAction(eventId: string) {
@@ -298,8 +301,9 @@ export async function selectScenarioAction(eventId: string, scenarioId: string) 
 
 export async function finalizeScenarioAction(eventId: string, formData: FormData) {
   const user = await requireUser();
-  const event = await prisma.event.findUnique({
-    where: { id: eventId },
+  if (!user.activeGroupId) return { error: "forbidden" };
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, groupId: user.activeGroupId },
     include: { narrators: true, registrations: true, scenario: true },
   });
   if (!event || !canManageEventScenario(user, event)) return { error: "forbidden" };
@@ -307,8 +311,8 @@ export async function finalizeScenarioAction(eventId: string, formData: FormData
   if (!rosterUnlocked(event)) return { error: "locked" };
 
   const scenarioId = String(formData.get("scenarioId") || event.scenarioId || "");
-  const base = await prisma.scenario.findUnique({
-    where: { id: scenarioId },
+  const base = await prisma.scenario.findFirst({
+    where: { id: scenarioId, groupId: user.activeGroupId },
     include: { exitCards: true },
   });
   if (!base) return { error: "incomplete" };
@@ -348,8 +352,9 @@ export async function finalizeScenarioAction(eventId: string, formData: FormData
   // Prefer the night-specific clone for this event (same unique nameEn) so deal→reset→finalize
   // does not hit Scenario_nameEn_key when the moderator re-picks a catalog table.
   const nightClone =
-    (await prisma.scenario.findUnique({ where: { nameEn: uniqueNameEn } })) ??
-    (event.scenario && !event.scenario.active ? event.scenario : null);
+    (await prisma.scenario.findFirst({
+      where: { groupId: user.activeGroupId, nameEn: uniqueNameEn },
+    })) ?? (event.scenario && !event.scenario.active ? event.scenario : null);
 
   try {
     if (nightClone && !nightClone.active) {
@@ -377,6 +382,7 @@ export async function finalizeScenarioAction(eventId: string, formData: FormData
     } else {
       const clone = await prisma.scenario.create({
         data: {
+          groupId: user.activeGroupId,
           name: nameFa,
           nameEn: uniqueNameEn,
           description: base.description,
@@ -408,8 +414,9 @@ export async function finalizeScenarioAction(eventId: string, formData: FormData
 
 export async function setZodiacRulesAction(eventId: string, formData: FormData) {
   const user = await requireUser();
-  const event = await prisma.event.findUnique({
-    where: { id: eventId },
+  if (!user.activeGroupId) return { error: "forbidden" };
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, groupId: user.activeGroupId },
     include: { narrators: true, scenario: { include: { roles: true } } },
   });
   if (!event || !canManageEventScenario(user, event)) return { error: "forbidden" };
@@ -448,6 +455,7 @@ export async function setZodiacRulesAction(eventId: string, formData: FormData) 
 
 export async function createEventAction(formData: FormData) {
   const admin = await requireAdmin();
+  const groupId = admin.activeGroupId!;
   const titleEn = String(formData.get("title") ?? "").trim();
   const title = titleEn;
   const locationEn = String(formData.get("location") ?? "").trim();
@@ -460,7 +468,7 @@ export async function createEventAction(formData: FormData) {
   const slugBase = slugify(String(formData.get("slug") ?? titleEn));
   let slug = slugBase;
   let n = 1;
-  while (await prisma.event.findUnique({ where: { slug } })) {
+  while (await prisma.event.findFirst({ where: { groupId, slug } })) {
     slug = `${slugBase}-${++n}`;
   }
 
@@ -468,6 +476,7 @@ export async function createEventAction(formData: FormData) {
 
   const event = await prisma.event.create({
     data: {
+      groupId,
       slug,
       title,
       titleEn,
@@ -486,21 +495,27 @@ export async function createEventAction(formData: FormData) {
 }
 
 export async function setEventShowHintsAction(eventId: string, showHints: boolean) {
-  await requireAdmin();
-  const event = await prisma.event.update({ where: { id: eventId }, data: { showHints } });
+  const admin = await requireAdmin();
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, groupId: admin.activeGroupId! },
+  });
+  if (!event) return { error: "not_found" as const };
+  const updated = await prisma.event.update({ where: { id: event.id }, data: { showHints } });
   revalidatePath("/admin");
   revalidatePath("/admin/events");
-  revalidatePath(`/events/${event.slug}`);
+  revalidatePath(`/events/${updated.slug}`);
   revalidatePath("/dashboard");
-  return { ok: true as const, showHints: event.showHints };
+  return { ok: true as const, showHints: updated.showHints };
 }
 
 export async function deleteEventAction(eventId: string) {
-  await requireAdmin();
-  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  const admin = await requireAdmin();
+  const event = await prisma.event.findFirst({
+    where: { id: eventId, groupId: admin.activeGroupId! },
+  });
   if (!event) return { error: "not_found" };
 
-  await prisma.event.delete({ where: { id: eventId } });
+  await prisma.event.delete({ where: { id: event.id } });
   revalidatePath("/dashboard");
   revalidatePath("/past");
   revalidatePath("/admin");
@@ -510,5 +525,7 @@ export async function deleteEventAction(eventId: string) {
 }
 
 export async function loadEvent(slug: string) {
-  return getEventBySlug(slug);
+  const user = await getSessionUser();
+  if (!user?.activeGroupId) return null;
+  return getEventBySlug(user.activeGroupId, slug);
 }
