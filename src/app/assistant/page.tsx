@@ -1,9 +1,9 @@
-import { requireUser } from "@/lib/auth";
+import { requireActiveGroup } from "@/lib/auth";
 import { loadAiConfig } from "@/server/aiJudge";
 import { AssistantView } from "@/components/screens/AssistantView";
 
 export default async function Page() {
-  await requireUser("/assistant");
-  const config = await loadAiConfig();
+  const { groupId } = await requireActiveGroup();
+  const config = await loadAiConfig(groupId);
   return <AssistantView configured={Boolean(config)} />;
 }

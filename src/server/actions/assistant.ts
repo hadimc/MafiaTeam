@@ -1,6 +1,6 @@
 "use server";
 
-import { requireUser } from "@/lib/auth";
+import { requireActiveGroup } from "@/lib/auth";
 import { buildAssistantSystemPrompt } from "@/lib/assistantKnowledge";
 import { listRules } from "@/lib/queries";
 import { chatCompletion, errorMessage, loadAiConfig, type ChatMessage } from "@/server/aiJudge";
@@ -28,16 +28,16 @@ export async function askAssistantAction(input: {
   history?: AssistantTurn[];
   lang?: "fa" | "en";
 }): Promise<AskAssistantResult> {
-  await requireUser();
+  const { groupId } = await requireActiveGroup();
   const message = String(input.message ?? "").trim();
   if (!message) return { ok: false, error: "empty" };
   if (message.length > MAX_MESSAGE) return { ok: false, error: "tooLong" };
 
-  const config = await loadAiConfig();
+  const config = await loadAiConfig(groupId);
   if (!config) return { ok: false, error: "notConfigured" };
 
   const lang = input.lang === "en" ? "en" : "fa";
-  const rules = await listRules();
+  const rules = await listRules(groupId);
   const history = (input.history ?? [])
     .slice(-MAX_HISTORY)
     .map(cleanTurn)
