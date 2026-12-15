@@ -15,6 +15,7 @@ Turn MafiaTeam from a single club into a multi-group platform so anyone can sign
 - Billing or plans
 - Full mobile native app (design must not block it)
 - Captcha on login
+- Moving off Fly or off SQLite-on-volume (no Postgres / LiteFS / multi-machine DB for v1)
 
 ## Decisions summary
 
@@ -30,6 +31,39 @@ Turn MafiaTeam from a single club into a multi-group platform so anyone can sign
 | Create Group | Captcha + email verification required |
 | Login | No captcha; rate-limited |
 | Captcha vendor | Cloudflare Turnstile (or env-configurable equivalent) |
+| Hosting | Keep **Fly.io** single app + SQLite volume (no Postgres for v1) |
+
+## Deployment (Fly.io)
+
+Multi-Group must ship on the existing Fly topology — not a redesign of hosting.
+
+### Stay as-is
+
+- One Fly app (`mafiabazi`), always-on small VM, `min_machines_running = 1`
+- SQLite at `DATABASE_URL=file:/data/prod.db` on the mounted volume (`/data`)
+- Prisma migrate on container start (existing `start.sh` pattern)
+- Shared-DB tenancy (`groupId` columns) — **do not** move to one-DB-per-Group or multi-region SQLite for v1
+
+### Why this fits
+
+Many Groups on one SQLite file matches current capacity (club-scale). One machine avoids SQLite multi-writer issues. Path-prefix / subdomain tenancy is out of scope partly to avoid Fly cert/DNS complexity.
+
+### New production config (secrets / env)
+
+| Variable | Purpose |
+|---|---|
+| `SESSION_SECRET` | Existing — session JWT |
+| `APP_URL` | Existing — invite / verify / reset links must use the public Fly URL |
+| `SMTP_*` / `MAIL_FROM` | Required in prod for signup email verification and invites |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` (or equivalent) | Captcha on signup + create Group |
+| `SUPER_ADMIN_USERNAME` or seed flag | Bootstrap platform super-admin on first deploy / migrate |
+
+### Deploy constraints for implementers
+
+1. Schema migration that creates Group **مافیا بازان قهار** and backfills `groupId` must be safe to run against the live `/data/prod.db` volume (idempotent or one-shot Prisma migration).
+2. Do not require a second machine, LiteFS, or Postgres to enable multi-Group.
+3. Captcha and SMTP must work in production; local/dev can use test keys / optional SMTP with documented fallbacks that never weaken prod checks.
+4. After deploy, verify: login, Group switch, create Group (captcha + verified email), invite, and that admin routes remain Group-scoped on the Fly URL.
 
 ## Data model
 
