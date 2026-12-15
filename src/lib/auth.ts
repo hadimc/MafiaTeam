@@ -3,6 +3,12 @@ import { redirect } from "next/navigation";
 import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "./db";
 import { pickActiveGroupId } from "./group";
+import {
+  WEB_SESSION_DAYS,
+  sessionCookieMaxAge,
+  sessionCookieSecure,
+  sessionExpiresIn,
+} from "./sessionLifetime";
 
 const COOKIE = "mt_session";
 
@@ -30,21 +36,24 @@ function secret() {
 export async function setSession(input: {
   id: string;
   activeGroupId?: string | null;
+  days?: number;
 }) {
+  const days = input.days ?? WEB_SESSION_DAYS;
   const token = await new SignJWT({
     id: input.id,
     activeGroupId: input.activeGroupId ?? null,
   } satisfies SessionPayload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime("14d")
+    .setExpirationTime(sessionExpiresIn(days))
     .sign(secret());
   const jar = await cookies();
   jar.set(COOKIE, token, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
-    maxAge: 60 * 60 * 24 * 14,
+    secure: sessionCookieSecure(process.env.NODE_ENV),
+    maxAge: sessionCookieMaxAge(days),
   });
 }
 
