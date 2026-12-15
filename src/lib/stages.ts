@@ -327,6 +327,15 @@ function exitCardMeta(raw?: string | null) {
   }
 }
 
+export type BeautifulMindKind = "nostradamus" | "jack" | "curse";
+
+export type BeautifulMindGuess = {
+  kind: BeautifulMindKind;
+  targetPlayerId: string;
+  drawerPlayerId?: string | null;
+  result: "correct" | "wrong";
+};
+
 /** Beautiful Mind can guess Jack, Jack’s curse, or Nostradamus. */
 export function beautifulMindHasGuess(
   players: { id: string; roleKey: string; alive?: boolean }[],
@@ -337,6 +346,108 @@ export function beautifulMindHasGuess(
   }
   const curse = activeJackCurse(actions);
   return Boolean(curse && players.some((player) => player.alive !== false && player.id === curse.playerId));
+}
+
+export function beautifulMindKindsAvailable(
+  players: { id: string; roleKey: string; alive?: boolean }[],
+  actions: { actionType: string; dayNumber: number; targetPlayerId?: string | null }[],
+  jackShown: boolean,
+): BeautifulMindKind[] {
+  const kinds: BeautifulMindKind[] = [];
+  if (players.some((player) => player.alive !== false && player.roleKey === "nostradamus")) kinds.push("nostradamus");
+  if (players.some((player) => player.alive !== false && player.roleKey === "jack")) kinds.push("jack");
+  const curse = activeJackCurse(actions);
+  if (jackShown && curse && players.some((player) => player.alive !== false && player.id === curse.playerId)) {
+    kinds.push("curse");
+  }
+  return kinds;
+}
+
+/** Evaluate a Beautiful Mind guess against the true seats. */
+export function evaluateBeautifulMindGuess(
+  kind: BeautifulMindKind,
+  targetPlayerId: string,
+  players: { id: string; roleKey: string; alive?: boolean }[],
+  actions: { actionType: string; dayNumber: number; targetPlayerId?: string | null }[],
+): "correct" | "wrong" {
+  const target = players.find((player) => player.id === targetPlayerId);
+  if (!target || target.alive === false) return "wrong";
+  if (kind === "nostradamus") return target.roleKey === "nostradamus" ? "correct" : "wrong";
+  if (kind === "jack") return target.roleKey === "jack" ? "correct" : "wrong";
+  const curse = activeJackCurse(actions);
+  return curse?.playerId === targetPlayerId ? "correct" : "wrong";
+}
+
+export function parseBeautifulMindGuess(action?: { metadata?: string | null; targetPlayerId?: string | null } | null): BeautifulMindGuess | null {
+  if (!action) return null;
+  try {
+    const meta = JSON.parse(action.metadata || "{}") as {
+      kind?: string;
+      result?: string;
+      drawerPlayerId?: string;
+      targetPlayerId?: string;
+    };
+    if (meta.kind !== "nostradamus" && meta.kind !== "jack" && meta.kind !== "curse") return null;
+    if (meta.result !== "correct" && meta.result !== "wrong") return null;
+    const targetPlayerId = meta.targetPlayerId || action.targetPlayerId;
+    if (!targetPlayerId) return null;
+    return {
+      kind: meta.kind,
+      targetPlayerId,
+      drawerPlayerId: meta.drawerPlayerId ?? null,
+      result: meta.result,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function tonightBeautifulMindGuess(
+  actions: { actionType: string; dayNumber: number; metadata?: string | null; targetPlayerId?: string | null }[],
+  dayNumber: number,
+) {
+  let found: BeautifulMindGuess | null = null;
+  for (const action of actions) {
+    if (action.dayNumber !== dayNumber || action.actionType !== "mindGuess") continue;
+    found = parseBeautifulMindGuess(action);
+  }
+  return found;
+}
+
+/** Godfather does not count as Mafia for Nostradamus’s intro inquiry. */
+export function nostradamusCountsAsMafia(player: { roleKey: string; faction: string }) {
+  return player.faction === "mafia" && player.roleKey !== "godfather";
+}
+
+export type NostradamusChoice = {
+  pickIds: string[];
+  side: "citizen" | "mafia" | null;
+  mafiaCount: number;
+  forced: boolean;
+};
+
+export function parseNostradamusChoice(action?: { metadata?: string | null; targetPlayerId?: string | null } | null): NostradamusChoice | null {
+  if (!action) return null;
+  try {
+    const meta = JSON.parse(action.metadata || "{}") as {
+      pickIds?: unknown;
+      side?: string;
+      mafiaCount?: number;
+      forced?: boolean;
+    };
+    const pickIds = Array.isArray(meta.pickIds)
+      ? meta.pickIds.filter((id): id is string => typeof id === "string")
+      : action.targetPlayerId
+        ? [action.targetPlayerId]
+        : [];
+    const side = meta.side === "citizen" || meta.side === "mafia" ? meta.side : null;
+    const mafiaCount = typeof meta.mafiaCount === "number" ? meta.mafiaCount : 0;
+    return { pickIds, side, mafiaCount, forced: Boolean(meta.forced) };
+  } catch {
+    return action.targetPlayerId
+      ? { pickIds: [action.targetPlayerId], side: null, mafiaCount: 0, forced: false }
+      : null;
+  }
 }
 
 export function beautifulMindDeckState(
@@ -405,9 +516,40 @@ export function gunnerBulletType(action: { metadata?: string | null }): GunnerBu
   return null;
 }
 
-/** Ammo already handed out by the Gunner (each "gunner" gift action consumes one round). */
-export function gunnerAmmo(actions: { actionType: string; metadata?: string | null }[]) {
-  const gifts = actions.filter((action) => action.actionType === "gunner");
+function viaNightMeta(metadata?: string | null) {
+  if (!metadata) return false;
+  try {
+    return (JSON.parse(metadata) as { via?: string }).via === "night";
+  } catch {
+    return false;
+  }
+}
+
+/** True when the holder died the same night the gun was given — the round returns unused. */
+export function gunnerGiftReturned(
+  gift: { actionType?: string; dayNumber: number; targetPlayerId?: string | null; metadata?: string | null },
+  actions: { actionType: string; dayNumber: number; targetPlayerId?: string | null; metadata?: string | null }[],
+) {
+  if (!gift.targetPlayerId) return false;
+  return actions.some(
+    (action) =>
+      (action.actionType === "eliminate" || action.actionType === "jackOut") &&
+      action.targetPlayerId === gift.targetPlayerId &&
+      action.dayNumber === gift.dayNumber &&
+      viaNightMeta(action.metadata),
+  );
+}
+
+type GunnerLogAction = {
+  actionType: string;
+  dayNumber: number;
+  targetPlayerId?: string | null;
+  metadata?: string | null;
+};
+
+/** Ammo already handed out by the Gunner (each spent "gunner" gift consumes one round). */
+export function gunnerAmmo(actions: GunnerLogAction[]) {
+  const gifts = actions.filter((action) => action.actionType === "gunner" && !gunnerGiftReturned(action, actions));
   const realUsed = gifts.filter((action) => gunnerBulletType(action) === "real").length;
   const fakeUsed = gifts.length - realUsed;
   return {
@@ -419,18 +561,15 @@ export function gunnerAmmo(actions: { actionType: string; metadata?: string | nu
 }
 
 /** Living players currently holding a gun the Gunner gave them that they have not fired yet. */
-export function gunnerActiveHolders(
-  actions: {
-    actionType: string;
-    dayNumber: number;
-    targetPlayerId?: string | null;
-    metadata?: string | null;
-  }[],
-) {
+export function gunnerActiveHolders(actions: GunnerLogAction[]) {
   const holders = new Map<string, { bulletType: GunnerBullet; day: number }>();
   for (const action of actions) {
     if (action.actionType === "gunner" && action.targetPlayerId) {
-      holders.set(action.targetPlayerId, { bulletType: gunnerBulletType(action) ?? "fake", day: action.dayNumber });
+      if (!gunnerGiftReturned(action, actions)) {
+        holders.set(action.targetPlayerId, { bulletType: gunnerBulletType(action) ?? "fake", day: action.dayNumber });
+      } else {
+        holders.delete(action.targetPlayerId);
+      }
       continue;
     }
     if (action.actionType === "gunnerShot") {
@@ -440,6 +579,13 @@ export function gunnerActiveHolders(
       } catch {
         // ignore
       }
+      continue;
+    }
+    if (
+      (action.actionType === "eliminate" || action.actionType === "jackOut") &&
+      action.targetPlayerId
+    ) {
+      holders.delete(action.targetPlayerId);
     }
   }
   return holders;

@@ -41,7 +41,7 @@ import { DayStep } from "./DaySteps";
 import { EndSuggestionCard, GameOverPanel, winsLabel } from "./EndGame";
 import { NightStep, type StepProps } from "./NightSteps";
 import { SeatTable, TableCenter } from "./SeatTable";
-import { stepPick, stepStatus, type StepStatus } from "./logic";
+import { dayExit, stepPick, stepStatus, type StepStatus } from "./logic";
 import type { Faction, Game, JackOut, Player } from "./types";
 
 const ERRORS: Record<string, Msg> = {
@@ -572,7 +572,10 @@ export function NarratorFlow({ game }: { game: Game }) {
         <ExitCardShow
           card={exitCard}
           onClose={() => setExitCard(null)}
-          onDrawn={() => act(() => drawExitCardAction(game.id, exitCard.id))}
+          onDrawn={() => {
+            const drawerId = dayExit(game).proposedId ?? undefined;
+            return act(() => drawExitCardAction(game.id, exitCard.id, drawerId));
+          }}
         />
       ) : null}
 
