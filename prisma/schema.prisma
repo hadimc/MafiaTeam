@@ -9,15 +9,16 @@ datasource db {
 }
 
 model User {
-  id             String    @id @default(cuid())
-  username       String    @unique
-  email          String    @unique
-  passwordHash   String?
-  displayName    String
-  displayNameEn  String    @default("")
-  isAdmin        Boolean   @default(false)
-  enabled        Boolean   @default(true)
-  createdAt      DateTime  @default(now())
+  id              String    @id @default(cuid())
+  username        String    @unique
+  email           String    @unique
+  passwordHash    String?
+  displayName     String
+  displayNameEn   String    @default("")
+  emailVerifiedAt DateTime?
+  isSuperAdmin    Boolean   @default(false)
+  enabled         Boolean   @default(true)
+  createdAt       DateTime  @default(now())
 
   createdEvents     Event[]             @relation("EventCreator")
   narrations        EventNarrator[]
@@ -25,6 +26,8 @@ model User {
   gamePlayers       GamePlayer[]
   nightActions      GameAction[]        @relation("ActionActor")
   tokens            AuthToken[]
+  memberships       GroupMembership[]
+  createdGroups     Group[]             @relation("GroupCreator")
 }
 
 model AuthToken {
@@ -39,9 +42,39 @@ model AuthToken {
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+model Group {
+  id          String   @id @default(cuid())
+  name        String
+  nameEn      String
+  slug        String   @unique
+  createdAt   DateTime @default(now())
+  createdById String?
+
+  createdBy   User?              @relation("GroupCreator", fields: [createdById], references: [id])
+  memberships GroupMembership[]
+  events      Event[]
+  scenarios   Scenario[]
+  houseRules  HouseRule[]
+  aiSettings  AiSettings?
+}
+
+model GroupMembership {
+  id        String   @id @default(cuid())
+  userId    String
+  groupId   String
+  role      String
+  createdAt DateTime @default(now())
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, groupId])
+}
+
 model Event {
   id          String   @id @default(cuid())
-  slug        String   @unique
+  groupId     String
+  slug        String
   title       String
   titleEn     String
   date        DateTime
@@ -53,11 +86,14 @@ model Event {
   createdById String
   createdAt   DateTime @default(now())
 
+  group         Group                @relation(fields: [groupId], references: [id], onDelete: Cascade)
   createdBy     User                 @relation("EventCreator", fields: [createdById], references: [id])
   scenario      Scenario?            @relation(fields: [scenarioId], references: [id])
   narrators     EventNarrator[]
   registrations EventRegistration[]
   games         Game[]
+
+  @@unique([groupId, slug])
 }
 
 model EventNarrator {
@@ -88,8 +124,9 @@ model EventRegistration {
 
 model Scenario {
   id                   String  @id @default(cuid())
+  groupId              String
   name                 String
-  nameEn               String  @unique
+  nameEn               String
   description          String  @default("")
   descriptionEn        String  @default("")
   attendeeCount        Int
@@ -99,9 +136,12 @@ model Scenario {
   version              Int     @default(1)
   active               Boolean @default(true)
 
+  group     Group      @relation(fields: [groupId], references: [id], onDelete: Cascade)
   roles     Role[]
   exitCards ExitCard[]
   events    Event[]
+
+  @@unique([groupId, nameEn])
 }
 
 model Role {
@@ -121,14 +161,14 @@ model Role {
 }
 
 model ExitCard {
-  id            String  @id @default(cuid())
-  scenarioId    String
-  key           String
-  name          String
-  nameEn        String
-  description   String
-  descriptionEn String
-  effectJson    String  @default("{}")
+  id             String  @id @default(cuid())
+  scenarioId     String
+  key            String
+  name           String
+  nameEn         String
+  description    String
+  descriptionEn  String
+  effectJson     String  @default("{}")
   requiresTarget Boolean @default(false)
 
   scenario Scenario       @relation(fields: [scenarioId], references: [id], onDelete: Cascade)
@@ -208,9 +248,9 @@ model GameAction {
   reversed       Boolean  @default(false)
   createdAt      DateTime @default(now())
 
-  game   Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
-  actor  User?       @relation("ActionActor", fields: [actorUserId], references: [id])
-  actorPlayer GamePlayer? @relation("ActionActorPlayer", fields: [actorPlayerId], references: [id])
+  game         Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  actor        User?       @relation("ActionActor", fields: [actorUserId], references: [id])
+  actorPlayer  GamePlayer? @relation("ActionActorPlayer", fields: [actorPlayerId], references: [id])
   targetPlayer GamePlayer? @relation("ActionTargetPlayer", fields: [targetPlayerId], references: [id])
 }
 
@@ -239,9 +279,9 @@ model ExitCardDraw {
   drawNumber Int
   drawnAt    DateTime @default(now())
 
-  game     Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  game     Game       @relation(fields: [gameId], references: [id], onDelete: Cascade)
   player   GamePlayer @relation(fields: [playerId], references: [id], onDelete: Cascade)
-  exitCard ExitCard? @relation(fields: [exitCardId], references: [id])
+  exitCard ExitCard?  @relation(fields: [exitCardId], references: [id])
 }
 
 model StatusEffect {
@@ -258,22 +298,28 @@ model StatusEffect {
   player GamePlayer @relation(fields: [gamePlayerId], references: [id], onDelete: Cascade)
 }
 
-/// Single row (id "default"): OpenAI-compatible endpoint used to judge the best player.
+/// One row per Group: OpenAI-compatible endpoint used to judge the best player.
 model AiSettings {
-  id        String   @id @default("default")
+  id        String   @id @default(cuid())
+  groupId   String   @unique
   baseUrl   String   @default("")
   model     String   @default("")
   /// Encrypted with a key derived from SESSION_SECRET.
   apiKey    String   @default("")
   updatedAt DateTime @updatedAt
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
 }
 
 model HouseRule {
   id        String   @id @default(cuid())
+  groupId   String
   title     String
   titleEn   String
   body      String   @default("")
   bodyEn    String
   sortOrder Int      @default(0)
   createdAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
 }
