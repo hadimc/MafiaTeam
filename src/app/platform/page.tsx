@@ -3,12 +3,65 @@ import { prisma } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
+function latestDate(dates: Array<Date | null | undefined>): Date | null {
+  let best: Date | null = null;
+  for (const d of dates) {
+    if (!d) continue;
+    if (!best || d.getTime() > best.getTime()) best = d;
+  }
+  return best;
+}
+
+function formatWhen(d: Date | null): string {
+  if (!d) return "—";
+  return d.toLocaleString("en-CA", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
 export default async function PlatformPage() {
   await requireSuperAdmin();
   const groups = await prisma.group.findMany({
     orderBy: { createdAt: "desc" },
-    include: { _count: { select: { memberships: true, events: true } } },
+    include: {
+      _count: { select: { memberships: true, events: true } },
+      memberships: {
+        where: { role: "admin" },
+        orderBy: { createdAt: "asc" },
+        include: {
+          user: {
+            select: {
+              username: true,
+              email: true,
+              displayName: true,
+              displayNameEn: true,
+            },
+          },
+        },
+      },
+      events: {
+        select: {
+          createdAt: true,
+          games: {
+            select: {
+              createdAt: true,
+              startedAt: true,
+              finishedAt: true,
+            },
+          },
+        },
+      },
+    },
   });
+
+  const membershipPeaks = await prisma.groupMembership.groupBy({
+    by: ["groupId"],
+    _max: { createdAt: true },
+  });
+  const lastMemberAt = new Map(
+    membershipPeaks.map((row) => [row.groupId, row._max.createdAt] as const),
+  );
 
   return (
     <div className="flex flex-1 flex-col gap-4 py-2">
@@ -17,15 +70,69 @@ export default async function PlatformPage() {
         <p className="mt-1 text-[15px] text-muted">All Groups</p>
       </div>
       <ul className="overflow-hidden rounded-2xl border border-line bg-panel">
-        {groups.map((g) => (
-          <li key={g.id} className="border-b border-line px-4 py-3 last:border-b-0">
-            <div className="font-semibold text-ink">{g.nameEn || g.name}</div>
-            <div className="text-sm text-muted" dir="ltr">
-              {g.slug} · {g._count.memberships} members · {g._count.events} events
-            </div>
-            <div className="text-sm text-muted">{g.name}</div>
-          </li>
-        ))}
+        {groups.map((g) => {
+          const games = g.events.flatMap((e) => e.games);
+          const gameCount = games.length;
+          const lastChange = latestDate([
+            g.createdAt,
+            lastMemberAt.get(g.id),
+            ...g.events.map((e) => e.createdAt),
+            ...games.flatMap((game) => [game.createdAt, game.startedAt, game.finishedAt]),
+          ]);
+          const admins = g.memberships.map((m) => m.user);
+
+          return (
+            <li key={g.id} className="border-b border-line px-4 py-4 last:border-b-0">
+              <div className="font-semibold text-ink">{g.nameEn || g.name}</div>
+              {g.name ? <div className="text-sm text-muted">{g.name}</div> : null}
+              <div className="mt-2 space-y-1 text-sm text-muted" dir="ltr">
+                <div>
+                  <span className="text-ink/70">id</span> {g.slug}
+                </div>
+                <div>
+                  {g._count.memberships} people · {gameCount} games · {g._count.events} events
+                </div>
+                <div>Last change {formatWhen(lastChange)}</div>
+              </div>
+              <div className="mt-3 space-y-2">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted">
+                  Group admin{admins.length === 1 ? "" : "s"}
+                </div>
+                {admins.length === 0 ? (
+                  <p className="text-sm text-muted">No admins</p>
+                ) : (
+                  <ul className="space-y-2">
+                    {admins.map((admin) => {
+                      const name =
+                        admin.displayNameEn?.trim() ||
+                        admin.displayName?.trim() ||
+                        admin.username;
+                      return (
+                        <li key={admin.username} className="text-sm" dir="ltr">
+                          <div className="font-medium text-ink">{name}</div>
+                          <div className="text-muted">
+                            @{admin.username}
+                            {admin.email ? (
+                              <>
+                                {" · "}
+                                <a
+                                  className="text-accent underline-offset-2 hover:underline"
+                                  href={`mailto:${admin.email}`}
+                                >
+                                  {admin.email}
+                                </a>
+                              </>
+                            ) : null}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
