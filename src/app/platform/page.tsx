@@ -1,5 +1,6 @@
 import { requireSuperAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { PlatformNav } from "./PlatformNav";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,7 @@ export default async function PlatformPage() {
         <h1 className="text-2xl font-bold text-ink">Mafia Platform</h1>
         <p className="mt-1 text-[15px] text-muted">All Groups</p>
       </div>
+      <PlatformNav current="groups" />
       <ul className="overflow-hidden rounded-2xl border border-line bg-panel">
         {groups.map((g) => {
           const games = g.events.flatMap((e) => e.games);
