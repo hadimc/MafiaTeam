@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { useLang } from "@/lib/lang";
 import { BrandMark, Button, Field, Note, PasswordField, fieldClass } from "@/components/ui";
 import { CaptchaField } from "@/components/CaptchaField";
@@ -10,6 +10,7 @@ import { signupAction } from "@/server/actions/auth";
 export function SignupForm({ siteKey, bypass }: { siteKey: string; bypass: boolean }) {
   const { t } = useLang();
   const [state, action, pending] = useActionState(signupAction, null);
+  const [confirmedAdmin, setConfirmedAdmin] = useState(false);
 
   if (state?.sent) {
     return (
@@ -20,6 +21,28 @@ export function SignupForm({ siteKey, bypass }: { siteKey: string; bypass: boole
         <Link href="/dashboard" className="font-semibold text-accent">
           {t("continue")}
         </Link>
+      </div>
+    );
+  }
+
+  if (!confirmedAdmin) {
+    return (
+      <div className="flex flex-1 flex-col justify-center gap-6 py-8">
+        <div className="text-center">
+          <BrandMark className="mx-auto mb-5 h-16 w-16" />
+          <h1 className="text-2xl font-bold text-ink">{t("signupGateTitle")}</h1>
+          <p className="mt-3 text-[15px] leading-relaxed text-muted">{t("signupGateBody")}</p>
+        </div>
+        <div className="space-y-3">
+          <Button type="button" size="lg" onClick={() => setConfirmedAdmin(true)}>
+            {t("signupGateContinue")}
+          </Button>
+          <p className="text-center text-[15px]">
+            <Link href="/login" className="font-semibold text-accent">
+              {t("login")}
+            </Link>
+          </p>
+        </div>
       </div>
     );
   }

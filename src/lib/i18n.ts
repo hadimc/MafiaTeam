@@ -6,12 +6,28 @@ export const dictionary = {
   login: { fa: "ورود", en: "Sign in" },
   signup: { fa: "ثبت‌نام", en: "Sign up" },
   createMafiaGroup: {
-    fa: "گروه مافیای خودت را بساز",
-    en: "Create your mafia group",
+    fa: "ساخت گروه جدید (ادمین)",
+    en: "Start a new group (admin)",
+  },
+  createMafiaGroupAdminLink: {
+    fa: "ادمین گروهی؟ ساخت گروه مافیای جدید",
+    en: "Group admin? Start a new Mafia group",
+  },
+  signupGateTitle: {
+    fa: "در حال ساخت یک گروه مافیای جدید هستی",
+    en: "You’re about to create a new Mafia group",
+  },
+  signupGateBody: {
+    fa: "اگر عضو یک گروه موجود هستی، وارد شو یا با ادمین گروهت تماس بگیر تا دعوتت کند.",
+    en: "If you’re a member of an existing group, sign in — or contact your group admin for an invite.",
+  },
+  signupGateContinue: {
+    fa: "ادامه به‌عنوان ادمین گروه",
+    en: "Continue as group admin",
   },
   signupHint: {
-    fa: "حساب بساز و گروه مافیای خودت را راه بینداز",
-    en: "Create an account and start your own mafia group",
+    fa: "حساب ادمین بساز تا گروه مافیای جدید راه بیندازی",
+    en: "Create an admin account to start a new Mafia group",
   },
   signupTaken: { fa: "این ایمیل یا نام کاربری گرفته شده", en: "Email or username already taken" },
   signupMissing: { fa: "همه فیلدهای لازم را پر کن (رمز حداقل ۸ کاراکتر)", en: "Fill required fields (password at least 8 characters)" },

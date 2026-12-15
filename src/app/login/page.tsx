@@ -21,7 +21,7 @@ function LoginForm() {
   const next = useSearchParams().get("next") ?? "";
 
   return (
-    <div className="flex flex-1 flex-col gap-6 py-4">
+    <div className="flex flex-1 flex-col py-4">
       <div className="flex flex-1 flex-col justify-center gap-8">
         <div className="text-center">
           <BrandMark className="mx-auto mb-5 h-16 w-16" />
@@ -47,22 +47,19 @@ function LoginForm() {
           <Button type="submit" size="lg" disabled={pending}>
             {t("login")}
           </Button>
-        </form>
-
-        <div className="space-y-3 text-center">
-          <Link
-            href="/signup"
-            className="block rounded-2xl border border-line bg-raised px-4 py-3.5 text-[15px] font-semibold text-ink"
-          >
-            {t("createMafiaGroup")}
-          </Link>
-          <p className="text-[15px]">
+          <p className="text-center text-[15px]">
             <Link href="/forgot" className="text-muted underline-offset-2 hover:text-accent hover:underline">
               {t("forgotPassword")}
             </Link>
           </p>
-        </div>
+        </form>
       </div>
+
+      <p className="mt-10 border-t border-line pt-5 text-center text-[13px] text-muted">
+        <Link href="/signup" className="underline-offset-2 hover:text-ink hover:underline">
+          {t("createMafiaGroupAdminLink")}
+        </Link>
+      </p>
     </div>
   );
 }
