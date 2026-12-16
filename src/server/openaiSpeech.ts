@@ -2,8 +2,6 @@ import { speechFilename } from "@/lib/speechFile";
 
 const API = "https://api.openai.com/v1";
 
-export type SpeechLang = "fa" | "en";
-
 export function speechConfig() {
   return {
     apiKey: process.env.OPENAI_API_KEY?.trim() ?? "",
@@ -44,18 +42,13 @@ function errorDetail(status: number, text: string) {
   return `HTTP ${status}: ${line.slice(0, 240) || "request failed"}`;
 }
 
-export async function transcribeAudio(
-  file: Blob,
-  language: SpeechLang,
-  fetchImpl: typeof fetch = fetch,
-) {
+export async function transcribeAudio(file: Blob, fetchImpl: typeof fetch = fetch) {
   const cfg = speechConfig();
   if (!cfg.apiKey) throw new Error("OPENAI_API_KEY is not set");
   const body = new FormData();
   const filename = speechFilename(file.type);
   body.append("file", file, filename);
   body.append("model", cfg.transcribeModel);
-  body.append("language", language);
   const response = await fetchImpl(`${API}/audio/transcriptions`, {
     method: "POST",
     headers: { Authorization: `Bearer ${cfg.apiKey}` },

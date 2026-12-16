@@ -70,8 +70,6 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
   const [ttsNote, setTtsNote] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
   const [sessionOn, setSessionOn] = useState(false);
-  // Mic STT locale only — never seeded from app UI FA/EN.
-  const [micLang, setMicLang] = useState<"fa" | "en">("en");
   const bottomRef = useRef<HTMLDivElement>(null);
   const captureRef = useRef<MicCapture | null>(null);
   const audioRef = useRef<AudioContext | null>(null);
@@ -85,13 +83,8 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
   const busyRef = useRef(false);
   const speakGen = useRef(0);
   const primeGen = useRef(0);
-  const sttLangRef = useRef<"fa" | "en">("en");
   const micOk = useClientFlag(micAvailable);
   const native = useClientFlag(nativeApp);
-
-  useEffect(() => {
-    sttLangRef.current = micLang;
-  }, [micLang]);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -302,8 +295,6 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
         setPhase("idle");
         return;
       }
-      sttLangRef.current = result.lang;
-      setMicLang(result.lang);
       setItems((prev) => [...prev, { id: uid(), role: "assistant", content: result.reply }]);
       if (opts.speak) await speakReply(result.reply);
       else setPhase("idle");
@@ -328,7 +319,6 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
     }
     const form = new FormData();
     form.set("audio", new File([blob], speechFilename(blob.type), { type: blob.type || "audio/webm" }));
-    form.set("lang", sttLangRef.current);
     try {
       const heard = await transcribeAssistantAudio(form);
       if (!sessionRef.current || modeRef.current !== "voice") return;
@@ -496,18 +486,6 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
                   <p className="text-sm font-semibold text-muted">{t("assistantVoiceTitle")}</p>
                   <p className="mt-1 text-[15px] text-muted/90">{t("assistantVoiceHint")}</p>
                 </div>
-                <Segmented
-                  value={micLang}
-                  onChange={(next) => {
-                    setMicLang(next);
-                    sttLangRef.current = next;
-                  }}
-                  options={[
-                    { value: "en", label: t("assistantMicEn") },
-                    { value: "fa", label: t("assistantMicFa") },
-                  ]}
-                />
-                <p className="text-xs text-muted">{t("assistantMicHint")}</p>
               </div>
 
               <button
@@ -585,8 +563,6 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
                         unlockAudio();
                         setSessionOn(true);
                         sessionRef.current = true;
-                        sttLangRef.current = "en";
-                        setMicLang("en");
                         void ask(item.en, { speak: true });
                       }}
                       className="rounded-full border border-line bg-bg/70 px-3.5 py-2 text-sm font-semibold backdrop-blur-sm"
@@ -602,8 +578,6 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
                         unlockAudio();
                         setSessionOn(true);
                         sessionRef.current = true;
-                        sttLangRef.current = "fa";
-                        setMicLang("fa");
                         void ask(item.fa, { speak: true });
                       }}
                       className="rounded-full border border-line bg-bg/70 px-3.5 py-2 text-sm font-semibold backdrop-blur-sm"

@@ -829,12 +829,6 @@ export const dictionary = {
     fa: "به هر زبانی بپرس؛ جواب همان زبان سؤال است (زبان اپ مهم نیست)",
     en: "Ask in any language — the answer matches your question (app UI language doesn’t matter)",
   },
-  assistantMicFa: { fa: "فارسی", en: "Farsi" },
-  assistantMicEn: { fa: "English", en: "English" },
-  assistantMicHint: {
-    fa: "راهنمای شنیدن است. جواب را همان دستیار متنی می‌نویسد و بعد با همان زبان خوانده می‌شود.",
-    en: "A hint for hearing you. The text assistant writes the answer, then it is read aloud in that language.",
-  },
   assistantNoEnVoice: {
     fa: "صدای انگلیسی پیدا نشد؛ جواب را متنی نشان می‌دهم.",
     en: "No English system voice found — showing the reply as text.",

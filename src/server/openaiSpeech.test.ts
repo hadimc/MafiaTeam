@@ -30,7 +30,7 @@ test("speechConfig falls back to transcription and speech models", () => {
   else process.env.OPENAI_TTS_VOICE = prev.voice;
 });
 
-test("transcribeAudio posts the clip and language hint", async () => {
+test("transcribeAudio posts the clip and lets the model detect the language", async () => {
   process.env.OPENAI_API_KEY = "test-key";
   const seen = { url: "", model: "", language: "", auth: "" };
   const fetchImpl: typeof fetch = async (input, init) => {
@@ -41,11 +41,11 @@ test("transcribeAudio posts the clip and language hint", async () => {
     seen.auth = String((init?.headers as Record<string, string>).Authorization);
     return new Response(JSON.stringify({ text: "چهار مافیا" }), { status: 200 });
   };
-  const text = await transcribeAudio(new Blob(["abc"], { type: "audio/webm" }), "fa", fetchImpl);
+  const text = await transcribeAudio(new Blob(["abc"], { type: "audio/webm" }), fetchImpl);
   assert.equal(text, "چهار مافیا");
   assert.equal(seen.url, "https://api.openai.com/v1/audio/transcriptions");
   assert.equal(seen.model, "gpt-4o-mini-transcribe");
-  assert.equal(seen.language, "fa");
+  assert.equal(seen.language, "null");
   assert.equal(seen.auth, "Bearer test-key");
 });
 
