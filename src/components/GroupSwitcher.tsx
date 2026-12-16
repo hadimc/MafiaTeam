@@ -17,10 +17,10 @@ export function GroupSwitcher({
   if (groups.length < 2) return null;
 
   return (
-    <label className="flex items-center gap-2 text-sm text-muted">
+    <label className="flex min-w-0 items-center gap-2 text-sm text-muted">
       <span className="shrink-0 font-semibold">{label}</span>
       <select
-        className="min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 py-2 text-ink"
+        className="min-w-0 flex-1 rounded-xl border border-line bg-panel px-3 py-1.5 text-ink"
         value={activeGroupId ?? ""}
         onChange={(e) => {
           const id = e.target.value;

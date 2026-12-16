@@ -8,10 +8,15 @@ export type SpeechPlugin = {
   requestPermissions: () => Promise<{ speechRecognition: string }>;
   start: (opts: { language: string; partialResults: boolean; popup: boolean }) => Promise<{ matches?: string[] }>;
   stop: () => Promise<void>;
-  addListener: (
+  isListening: () => Promise<{ listening: boolean }>;
+  addListener(
     event: "partialResults",
     cb: (data: { matches: string[] }) => void,
-  ) => Promise<{ remove: () => Promise<void> | void }>;
+  ): Promise<{ remove: () => Promise<void> | void }>;
+  addListener(
+    event: "listeningState",
+    cb: (data: { status: "started" | "stopped" }) => void,
+  ): Promise<{ remove: () => Promise<void> | void }>;
   removeAllListeners: () => Promise<void>;
 };
 
@@ -40,12 +45,16 @@ export function speechLocale(lang: SpeechLang): "fa-IR" | "en-US" {
 export function createNativeSpeech(plugins: { speech: SpeechPlugin; tts: TtsPlugin }): NativeSpeech {
   let generation = 0;
   let partial: { remove: () => Promise<void> | void } | null = null;
+  let state: { remove: () => Promise<void> | void } | null = null;
 
   async function stopListening() {
     generation += 1;
-    const handle = partial;
+    const handles = [partial, state];
     partial = null;
-    if (handle) await handle.remove();
+    state = null;
+    for (const handle of handles) {
+      if (handle) await handle.remove();
+    }
     await plugins.speech.stop().catch(() => undefined);
   }
 
@@ -75,10 +84,18 @@ export function createNativeSpeech(plugins: { speech: SpeechPlugin; tts: TtsPlug
 
       await stopListening();
       const gen = generation;
+      let heard = false;
       partial = await plugins.speech.addListener("partialResults", (data) => {
         if (gen !== generation) return;
         const text = (data.matches?.[0] ?? "").trim();
-        if (text) onPartial(text);
+        if (!text) return;
+        heard = true;
+        onPartial(text);
+      });
+      state = await plugins.speech.addListener("listeningState", (data) => {
+        if (gen !== generation || data.status !== "stopped" || heard) return;
+        // stopListening advances the generation, so report the failure after it returns.
+        void stopListening().then(() => onError("failed"));
       });
       try {
         await plugins.speech.start({
@@ -86,12 +103,24 @@ export function createNativeSpeech(plugins: { speech: SpeechPlugin; tts: TtsPlug
           partialResults: true,
           popup: false,
         });
-        return true;
       } catch {
         await stopListening();
         onError("failed");
         return false;
       }
+
+      // The iOS plugin resolves as soon as the audio engine starts, then
+      // rejects later if the recognizer cannot be created. That rejection
+      // never reaches this promise, so confirm the engine is still up.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      if (gen !== generation) return false;
+      const running = await plugins.speech.isListening().catch(() => ({ listening: false }));
+      if (!running.listening) {
+        await stopListening();
+        onError("failed");
+        return false;
+      }
+      return true;
     },
 
     stopListening,

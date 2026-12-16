@@ -4,8 +4,13 @@ import { SignJWT, jwtVerify } from "jose";
 import { prisma } from "./db";
 import { pickActiveGroupId } from "./group";
 import {
+  APP_COOKIE_HOURS,
+  APP_SHELL_COOKIE,
+  REFRESH_HANDOFF_COOKIE,
+  REFRESH_HANDOFF_SECONDS,
   WEB_SESSION_DAYS,
   sessionCookieMaxAge,
+  sessionCookieMaxAgeHours,
   sessionCookieSecure,
   sessionExpiresIn,
 } from "./sessionLifetime";
@@ -37,15 +42,17 @@ export async function setSession(input: {
   id: string;
   activeGroupId?: string | null;
   days?: number;
+  hours?: number;
 }) {
-  const days = input.days ?? WEB_SESSION_DAYS;
+  const hours = input.hours;
+  const days = hours ? undefined : (input.days ?? WEB_SESSION_DAYS);
   const token = await new SignJWT({
     id: input.id,
     activeGroupId: input.activeGroupId ?? null,
   } satisfies SessionPayload)
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
-    .setExpirationTime(sessionExpiresIn(days))
+    .setExpirationTime(hours ? `${hours}h` : sessionExpiresIn(days!))
     .sign(secret());
   const jar = await cookies();
   jar.set(COOKIE, token, {
@@ -53,8 +60,32 @@ export async function setSession(input: {
     sameSite: "lax",
     path: "/",
     secure: sessionCookieSecure(process.env.NODE_ENV),
-    maxAge: sessionCookieMaxAge(days),
+    maxAge: hours ? sessionCookieMaxAgeHours(hours) : sessionCookieMaxAge(days!),
   });
+}
+
+export async function appShellRequest() {
+  const jar = await cookies();
+  return jar.get(APP_SHELL_COOKIE)?.value === "1";
+}
+
+/** One-minute handoff. The phone moves this into the Keychain and the cookie is deleted. */
+export async function setRefreshHandoff(token: string) {
+  const jar = await cookies();
+  jar.set(REFRESH_HANDOFF_COOKIE, token, {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    secure: sessionCookieSecure(process.env.NODE_ENV),
+    maxAge: REFRESH_HANDOFF_SECONDS,
+  });
+}
+
+export async function takeRefreshHandoff() {
+  const jar = await cookies();
+  const token = jar.get(REFRESH_HANDOFF_COOKIE)?.value ?? "";
+  jar.delete(REFRESH_HANDOFF_COOKIE);
+  return token;
 }
 
 export async function clearSession() {
@@ -150,7 +181,11 @@ export async function setActiveGroupId(userId: string, groupId: string | null) {
     });
     if (!membership) return false;
   }
-  await setSession({ id: userId, activeGroupId: groupId });
+  if (await appShellRequest()) {
+    await setSession({ id: userId, activeGroupId: groupId, hours: APP_COOKIE_HOURS });
+  } else {
+    await setSession({ id: userId, activeGroupId: groupId });
+  }
   return true;
 }
 

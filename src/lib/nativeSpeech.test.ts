@@ -7,7 +7,10 @@ function plugins(overrides?: {
   tts?: Partial<TtsPlugin>;
 }) {
   const calls: { start?: { language: string; partialResults: boolean; popup: boolean }; spoken?: { text: string; lang: string } } = {};
-  let partial: ((data: { matches: string[] }) => void) | null = null;
+  const listeners: {
+    partialResults?: (data: { matches: string[] }) => void;
+    listeningState?: (data: { status: "started" | "stopped" }) => void;
+  } = {};
   const speech: SpeechPlugin = {
     available: async () => ({ available: true }),
     checkPermissions: async () => ({ speechRecognition: "granted" }),
@@ -17,9 +20,16 @@ function plugins(overrides?: {
       return {};
     },
     stop: async () => {},
-    addListener: async (_event, cb) => {
-      partial = cb;
-      return { remove: async () => {} };
+    isListening: async () => ({ listening: true }),
+    addListener: async (event, cb) => {
+      if (event === "partialResults") listeners.partialResults = cb as (data: { matches: string[] }) => void;
+      else listeners.listeningState = cb as (data: { status: "started" | "stopped" }) => void;
+      return {
+        remove: async () => {
+          if (event === "partialResults") delete listeners.partialResults;
+          else delete listeners.listeningState;
+        },
+      };
     },
     removeAllListeners: async () => {},
     ...overrides?.speech,
@@ -32,7 +42,13 @@ function plugins(overrides?: {
     isLanguageSupported: async ({ lang }) => ({ supported: lang === "en-US" || lang === "fa-IR" }),
     ...overrides?.tts,
   };
-  return { speech, tts, calls, emit: (text: string) => partial?.({ matches: [text] }) };
+  return {
+    speech,
+    tts,
+    calls,
+    emit: (text: string) => listeners.partialResults?.({ matches: [text] }),
+    emitState: (status: "started" | "stopped") => listeners.listeningState?.({ status }),
+  };
 }
 
 test("speechLocale maps assistant languages", () => {
@@ -93,6 +109,28 @@ test("a partial after stopListening is ignored", async () => {
   await engine.stopListening();
   fake.emit("too late");
   assert.deepEqual(heard, []);
+});
+
+test("listen fails when recognition stops before any words", async () => {
+  const fake = plugins();
+  const reasons: string[] = [];
+  const engine = createNativeSpeech(fake);
+  const ok = await engine.listen("en", () => {}, (reason) => reasons.push(reason));
+  assert.equal(ok, true);
+  fake.emitState("stopped");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.deepEqual(reasons, ["failed"]);
+});
+
+test("listen fails when the recognizer stops as soon as it starts", async () => {
+  const fake = plugins({
+    speech: { isListening: async () => ({ listening: false }) },
+  });
+  const reasons: string[] = [];
+  const engine = createNativeSpeech(fake);
+  const ok = await engine.listen("en", () => {}, (reason) => reasons.push(reason));
+  assert.equal(ok, false);
+  assert.deepEqual(reasons, ["failed"]);
 });
 
 test("a partial after start fails is ignored", async () => {

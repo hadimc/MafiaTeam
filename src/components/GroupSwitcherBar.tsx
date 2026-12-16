@@ -33,24 +33,20 @@ export async function GroupSwitcherBar({
 
   if (groups.length >= 2) {
     return (
-      <div className="mb-3 border-b border-line pb-3">
-        <div className="flex items-center gap-2">
-          <GroupIcon groupId={active.id} iconPath={active.iconPath} name={title} size={32} />
-          <div className="min-w-0 flex-1">
-            <GroupSwitcher label={label} activeGroupId={user.activeGroupId} groups={groups} />
-          </div>
+      <div className="flex min-w-0 items-center gap-2">
+        <GroupIcon groupId={active.id} iconPath={active.iconPath} name={title} size={28} />
+        <div className="min-w-0 flex-1">
+          <GroupSwitcher label={label} activeGroupId={user.activeGroupId} groups={groups} />
         </div>
       </div>
     );
   }
 
   return (
-    <div className="mb-3 flex items-center justify-between gap-3 border-b border-line pb-3 px-1">
+    <div className="flex min-w-0 items-center gap-2">
       <span className="shrink-0 text-sm font-semibold text-muted">{label}</span>
-      <div className="flex min-w-0 items-center gap-2">
-        <GroupIcon groupId={active.id} iconPath={active.iconPath} name={title} size={28} />
-        <span className="min-w-0 truncate text-end text-[15px] font-semibold text-ink">{title}</span>
-      </div>
+      <GroupIcon groupId={active.id} iconPath={active.iconPath} name={title} size={28} />
+      <span className="min-w-0 truncate text-[15px] font-semibold text-ink">{title}</span>
     </div>
   );
 }

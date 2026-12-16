@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLang } from "@/lib/lang";
 import { Button, Field, ListGroup, ListRow, Note, PasswordField, SeatAvatar, Sheet, fieldClass } from "@/components/ui";
+import { clearStoredRefreshToken } from "@/lib/mafiaShell";
 import { logoutAction } from "@/server/actions/auth";
 import { updateMyEmailAction, updateMyPasswordAction, updateMyProfileAction } from "@/server/actions/users";
 
@@ -59,11 +60,22 @@ export function SettingsView({ profile }: { profile: Profile }) {
         <ListRow icon="shield" label={t("changePassword")} onClick={() => open("password")} />
       </ListGroup>
 
-      <form action={logoutAction}>
-        <Button type="submit" variant="secondary">
-          {t("logout")}
-        </Button>
-      </form>
+      <Button
+        type="button"
+        variant="secondary"
+        onClick={() => {
+          void (async () => {
+            try {
+              await clearStoredRefreshToken();
+            } catch {
+              // Still end the server session if the phone store is unavailable.
+            }
+            await logoutAction();
+          })();
+        }}
+      >
+        {t("logout")}
+      </Button>
 
       <Sheet open={sheet === "name"} onClose={() => setSheet(null)} title={t("changeName")}>
         <form

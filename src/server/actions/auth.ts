@@ -4,12 +4,22 @@ import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { clearSession, safeNextPath, setSession } from "@/lib/auth";
+import {
+  appShellRequest,
+  clearSession,
+  getSessionUser,
+  safeNextPath,
+  setRefreshHandoff,
+  setSession,
+  takeRefreshHandoff,
+} from "@/lib/auth";
 import { verifyCaptcha } from "@/lib/captcha";
 import { sendMail } from "@/lib/mail";
 import { issuePasswordReset } from "@/lib/passwordReset";
 import { hitRateLimit } from "@/lib/rateLimit";
 import { issueToken, uniqueUsername, verifyUrl, consumeToken } from "@/lib/tokens";
+import { APP_COOKIE_HOURS, APP_SESSION_DAYS } from "@/lib/sessionLifetime";
+import { revokeRefreshTokens } from "@/lib/appSession";
 
 export type AuthState = { error?: string } | null;
 export type ForgotState = { error?: string; sent?: boolean } | null;
@@ -50,11 +60,20 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   const { pickActiveGroupId } = await import("@/lib/group");
   const activeGroupId = pickActiveGroupId(memberships, null);
 
-  await setSession({ id: user.id, activeGroupId });
+  if (await appShellRequest()) {
+    await setSession({ id: user.id, activeGroupId, hours: APP_COOKIE_HOURS });
+    const refresh = await issueToken(user.id, "refresh", APP_SESSION_DAYS * 24);
+    await setRefreshHandoff(refresh);
+  } else {
+    await setSession({ id: user.id, activeGroupId });
+  }
   redirect(safeNextPath(String(formData.get("next") ?? "")));
 }
 
 export async function logoutAction() {
+  const user = await getSessionUser();
+  if (user) await revokeRefreshTokens(user.id);
+  await takeRefreshHandoff();
   await clearSession();
   redirect("/login");
 }

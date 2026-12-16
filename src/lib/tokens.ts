@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "./db";
 
-export type TokenType = "invite" | "reset" | "verify";
+export type TokenType = "invite" | "reset" | "verify" | "refresh";
 
 export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");

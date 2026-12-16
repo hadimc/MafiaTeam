@@ -54,16 +54,18 @@ export function AppShell({
     <div className="min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col">
         <div
-          className={`flex shrink-0 items-center justify-end gap-2 px-4 pt-2 ${fullScreen ? "safe-top border-b border-line bg-bg" : ""}`}
+          className={`flex shrink-0 items-center gap-3 px-4 pt-2 ${
+            showGroupBar ? "border-b border-line pb-2" : "justify-end"
+          } ${fullScreen ? "safe-top border-b border-line bg-bg pb-2" : ""}`}
         >
+          {showGroupBar ? <div className="min-w-0 flex-1">{groupBar}</div> : null}
           <LangToggle />
         </div>
         <main
-          className={`flex flex-1 flex-col ${fullScreen ? "" : "px-4 pt-1"} ${
+          className={`flex flex-1 flex-col ${fullScreen ? "" : "px-4 pt-3"} ${
             showTabs ? "pb-28" : fullScreen ? "" : "pb-8"
           }`}
         >
-          {showGroupBar ? groupBar : null}
           {children}
         </main>
       </div>

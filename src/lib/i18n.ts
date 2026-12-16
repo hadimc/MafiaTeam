@@ -832,8 +832,8 @@ export const dictionary = {
   assistantMicFa: { fa: "فارسی", en: "Farsi" },
   assistantMicEn: { fa: "English", en: "English" },
   assistantMicHint: {
-    fa: "فقط برای تشخیص گفتار مرورگر است؛ زبان جواب از متن سؤال مشخص می‌شود",
-    en: "Mic language is only for browser speech recognition; answers follow your question’s language",
+    fa: "راهنمای شنیدن است. جواب را همان دستیار متنی می‌نویسد و بعد با همان زبان خوانده می‌شود.",
+    en: "A hint for hearing you. The text assistant writes the answer, then it is read aloud in that language.",
   },
   assistantNoEnVoice: {
     fa: "صدای انگلیسی پیدا نشد؛ جواب را متنی نشان می‌دهم.",
@@ -850,8 +850,8 @@ export const dictionary = {
   assistantHideTranscript: { fa: "مخفی", en: "Hide" },
   assistantTranscript: { fa: "متن مکالمه", en: "Transcript" },
   assistantNoMic: {
-    fa: "این مرورگر تشخیص گفتار ندارد. از حالت متن استفاده کن یا در کروم/سافاری باز کن.",
-    en: "This browser can’t do speech recognition. Use Text mode, or open in Chrome/Safari.",
+    fa: "شنیدن صدا روشن نیست. از حالت متن استفاده کن.",
+    en: "Speech isn’t available. Use Text mode.",
   },
   assistantNoTts: {
     fa: "پخش صدا در این مرورگر محدود است؛ جواب‌ها در متن می‌مانند.",

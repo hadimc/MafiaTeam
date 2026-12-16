@@ -1,14 +1,15 @@
 import type { CapacitorConfig } from "@capacitor/cli";
+import { shellServer } from "./shellServer.mjs";
 
-const serverUrl = process.env.CAP_SERVER_URL || "https://mafiabazi.fly.dev";
+const server = shellServer(process.env.CAP_SERVER_URL);
 
 const config: CapacitorConfig = {
   appId: "app.mafiabazi.mobile",
   appName: "MafiaTeam",
   webDir: "www",
   server: {
-    url: serverUrl,
-    cleartext: true,
+    url: server.url,
+    cleartext: server.cleartext,
     errorPath: "error.html",
   },
 };

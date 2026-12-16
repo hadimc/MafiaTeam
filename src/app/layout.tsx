@@ -38,11 +38,13 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       />
     ) : null;
   return (
+    // WebKit writes device-posture and viewport-segment variables onto <html> before hydration.
     <html
       lang={lang}
       dir={lang === "fa" ? "rtl" : "ltr"}
       translate="no"
       className={`notranslate ${vazir.variable} h-full antialiased`}
+      suppressHydrationWarning
     >
       <body className="min-h-full">
         <NativeSession />
