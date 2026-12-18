@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Suspense, useActionState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useLang } from "@/lib/lang";
-import { BrandMark, Button, Field, Note, PasswordField, fieldClass } from "@/components/ui";
+import { BrandMark, Button, Field, Icon, Note, PasswordField, fieldClass } from "@/components/ui";
 import { loginAction } from "@/server/actions/auth";
 
 export default function LoginPage() {
@@ -60,6 +60,33 @@ function LoginForm() {
           {t("createMafiaGroupAdminLink")}
         </Link>
       </p>
+      <LegalDocs />
     </div>
+  );
+}
+
+function LegalDocs() {
+  const { t } = useLang();
+  const items = [
+    ["/privacy", t("privacyPolicy")],
+    ["/terms", t("termsOfService")],
+    ["/support", t("support")],
+    ["/delete-account", t("deleteAccount")],
+  ] as const;
+
+  return (
+    <details className="mt-1 flex flex-col items-center">
+      <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-full text-muted transition hover:bg-raised hover:text-ink [&::-webkit-details-marker]:hidden">
+        <Icon name="doc" className="h-5 w-5" />
+        <span className="sr-only">{t("documents")}</span>
+      </summary>
+      <nav className="flex flex-col items-center gap-1 pb-1 text-[13px] text-muted">
+        {items.map(([href, label]) => (
+          <Link key={href} href={href} className="underline-offset-2 hover:text-ink hover:underline">
+            {label}
+          </Link>
+        ))}
+      </nav>
+    </details>
   );
 }

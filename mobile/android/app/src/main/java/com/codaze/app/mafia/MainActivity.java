@@ -1,4 +1,4 @@
-package app.mafiabazi.mobile;
+package com.codaze.app.mafia;
 
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;

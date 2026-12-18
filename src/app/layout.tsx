@@ -15,7 +15,7 @@ const vazir = Vazirmatn({
 });
 
 export const metadata: Metadata = {
-  title: "مافیا تیم · MafiaTeam",
+  title: "PersianMafiaUltimated",
   description: "Organize, deal, and moderate in-person Mafia nights",
 };
 
@@ -46,6 +46,14 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
       className={`notranslate ${vazir.variable} h-full antialiased`}
       suppressHydrationWarning
     >
+      <head>
+        <script
+          dangerouslySetInnerHTML={{
+            __html:
+              "try{var c=window.Capacitor;if(c&&typeof c.isNativePlatform==='function'&&c.isNativePlatform())document.documentElement.classList.add('native-app')}catch(e){}",
+          }}
+        />
+      </head>
       <body className="min-h-full">
         <NativeSession />
         <LangProvider lang={lang}>

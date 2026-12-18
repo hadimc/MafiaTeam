@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MafiaTeam</string>
-    <string name="title_activity_main">MafiaTeam</string>
-    <string name="package_name">app.mafiabazi.mobile</string>
-    <string name="custom_url_scheme">app.mafiabazi.mobile</string>
+    <string name="app_name">PersianMafiaUltimated</string>
+    <string name="title_activity_main">PersianMafiaUltimated</string>
+    <string name="package_name">com.codaze.app.mafia</string>
+    <string name="custom_url_scheme">com.codaze.app.mafia</string>
 </resources>

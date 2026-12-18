@@ -4,7 +4,7 @@ import { shellServer } from "./shellServer.mjs";
 
 test("release default is the HTTPS site with cleartext off", () => {
   assert.deepEqual(shellServer(undefined), {
-    url: "https://mafiabazi.fly.dev",
+    url: "https://mafia.app.codaze.com",
     cleartext: false,
   });
 });

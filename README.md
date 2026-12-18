@@ -38,10 +38,10 @@ In another terminal, with the iPhone 17 simulator booted:
 
 ```bash
 cd mobile
-CAP_SERVER_URL=http://localhost:3000 npm run ios
+npm run ios
 ```
 
-`CAP_SERVER_URL` is baked in at sync time. Omit it to point a release build at `https://mafiabazi.fly.dev`.
+`CAP_SERVER_URL` is baked in at sync time. Omit it to point the app at `https://mafia.app.codaze.com`. Set `CAP_SERVER_URL=http://localhost:3000` when the simulator should use the local server.
 
 ## Multi-Group (گروه)
 

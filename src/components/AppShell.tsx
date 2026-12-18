@@ -54,9 +54,9 @@ export function AppShell({
     <div className="min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col">
         <div
-          className={`flex shrink-0 items-center gap-3 px-4 pt-2 ${
+          className={`safe-top flex shrink-0 items-center gap-3 px-4 ${
             showGroupBar ? "border-b border-line pb-2" : "justify-end"
-          } ${fullScreen ? "safe-top border-b border-line bg-bg pb-2" : ""}`}
+          } ${fullScreen ? "border-b border-line bg-bg pb-2" : ""}`}
         >
           {showGroupBar ? <div className="min-w-0 flex-1">{groupBar}</div> : null}
           <LangToggle />

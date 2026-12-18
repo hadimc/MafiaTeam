@@ -1,8 +1,13 @@
 export type Lang = "fa" | "en";
 
 export const dictionary = {
-  appName: { fa: "مافیا تیم", en: "MafiaTeam" },
+  appName: { fa: "مافیا تیم", en: "PersianMafiaUltimated" },
   tagline: { fa: "شب مافیا، بدون کاغذ", en: "Host, deal, and moderate live Mafia nights" },
+  privacyPolicy: { fa: "حریم خصوصی", en: "Privacy" },
+  termsOfService: { fa: "شرایط استفاده", en: "Terms" },
+  support: { fa: "پشتیبانی", en: "Support" },
+  deleteAccount: { fa: "حذف حساب", en: "Delete account" },
+  documents: { fa: "اسناد", en: "Documents" },
   login: { fa: "ورود", en: "Sign in" },
   signup: { fa: "ثبت‌نام", en: "Sign up" },
   createMafiaGroup: {

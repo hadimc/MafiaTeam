@@ -97,7 +97,10 @@ async function loadSessionUser(payload: SessionPayload): Promise<SessionUser | n
   const user = await prisma.user.findUnique({
     where: { id: payload.id },
     include: {
-      memberships: { select: { groupId: true, role: true } },
+      memberships: {
+        where: { group: { enabled: true } },
+        select: { groupId: true, role: true },
+      },
     },
   });
   if (!user || !user.enabled) return null;
@@ -177,9 +180,9 @@ export async function setActiveGroupId(userId: string, groupId: string | null) {
   if (groupId) {
     const membership = await prisma.groupMembership.findUnique({
       where: { userId_groupId: { userId, groupId } },
-      select: { id: true },
+      select: { id: true, group: { select: { enabled: true } } },
     });
-    if (!membership) return false;
+    if (!membership?.group.enabled) return false;
   }
   if (await appShellRequest()) {
     await setSession({ id: userId, activeGroupId: groupId, hours: APP_COOKIE_HOURS });

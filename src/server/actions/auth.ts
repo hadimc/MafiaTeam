@@ -17,7 +17,7 @@ import { verifyCaptcha } from "@/lib/captcha";
 import { sendMail } from "@/lib/mail";
 import { issuePasswordReset } from "@/lib/passwordReset";
 import { hitRateLimit } from "@/lib/rateLimit";
-import { issueToken, uniqueUsername, verifyUrl, consumeToken } from "@/lib/tokens";
+import { issueToken, uniqueUsername, verifyUrl } from "@/lib/tokens";
 import { APP_COOKIE_HOURS, APP_SESSION_DAYS } from "@/lib/sessionLifetime";
 import { revokeRefreshTokens } from "@/lib/appSession";
 
@@ -54,7 +54,7 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   if (!bcrypt.compareSync(password, user.passwordHash)) return { error: "invalid" };
 
   const memberships = await prisma.groupMembership.findMany({
-    where: { userId: user.id },
+    where: { userId: user.id, group: { enabled: true } },
     select: { groupId: true },
   });
   const { pickActiveGroupId } = await import("@/lib/group");
@@ -185,21 +185,3 @@ export async function signupAction(
   return { sent: true };
 }
 
-export async function verifyEmailAction(token: string) {
-  const user = await consumeToken(token, "verify");
-  if (!user) return { error: "invalid" as const };
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { emailVerifiedAt: new Date() },
-  });
-  const memberships = await prisma.groupMembership.findMany({
-    where: { userId: user.id },
-    select: { groupId: true },
-  });
-  const { pickActiveGroupId } = await import("@/lib/group");
-  await setSession({
-    id: user.id,
-    activeGroupId: pickActiveGroupId(memberships, null),
-  });
-  redirect("/dashboard");
-}

@@ -1,0 +1,70 @@
+Store listing translations for Persian Mafia Unlimited
+Package: com.codaze.app.mafia
+Publisher: Codaze Incorporated
+
+Do not translate the publisher name. Keep "Codaze Incorporated" as written.
+
+==========
+Language: English
+Language code: en-US
+==========
+
+App name:
+Persian Mafia Unlimited
+
+Short description:
+Host live Mafia nights. Deal roles, run the vote, and keep the club record.
+
+Full description:
+Persian Mafia Unlimited is the phone companion for a live Mafia night. Players sit at the same table. The app keeps the paperwork off the paper: the guest list, the deal, the votes, and the result.
+
+It is the social-deduction party game (Mafia / Werewolf), played in person. It is not a single-player video game, and it is not about real crime.
+
+What a club can do
+- Create a group and invite players by email
+- Schedule a game night, take registrations, and assign a narrator
+- Deal roles for the number of players at the table
+- Run day and night: speeches, votes, and who is still in
+- Publish the result and a ranking for the club
+- Ask the rules assistant by text or by microphone, in Farsi or English
+
+The microphone turns on only when someone taps record in the assistant. A short clip is transcribed so the assistant can answer from the club's rules. Voice is optional, and the audio file is not kept.
+
+Farsi is the default language. An English switch changes the labels. The assistant answers in the language of the question.
+
+There are no ads and no in-app purchases. The app is not for children under 13.
+
+Published by Codaze Incorporated.
+
+==========
+Language: Persian
+Language name: فارسی
+Language code: fa
+==========
+
+App name:
+مافیا تیم
+
+Short description:
+شب مافیا، بدون کاغذ. نقش بدهید، رأی بگیرید، و نتیجهٔ باشگاه را نگه دارید.
+
+Full description:
+مافیا تیم برنامه‌ی همراه برای یک شب مافیای زنده است. بازیکن‌ها دور یک میز می‌نشینند. برنامه به‌جای کاغذ، فهرست مهمان‌ها، تقسیم نقش، رأی‌ها و نتیجه را نگه می‌دارد.
+
+این بازی اجتماعی مافیا (گرگینه) است و حضوری بازی می‌شود. بازی ویدیویی تک‌نفره نیست و درباره‌ی جنایت واقعی هم نیست.
+
+یک باشگاه چه کارهایی می‌تواند بکند
+- ساختن گروه و دعوت بازیکن‌ها با ایمیل
+- برنامه‌ریزی شب بازی، ثبت‌نام، و تعیین گرداننده
+- تقسیم نقش بر اساس تعداد بازیکن‌های سر میز
+- اجرای روز و شب: نطق، رأی، و اینکه چه کسی هنوز در بازی است
+- منتشر کردن نتیجه و رتبه‌بندی باشگاه
+- پرسیدن از دستیار قوانین با متن یا میکروفون، به فارسی یا انگلیسی
+
+میکروفون فقط وقتی روشن می‌شود که کسی در دستیار روی ضبط بزند. یک قطعه‌ی کوتاه به متن تبدیل می‌شود تا دستیار از روی قوانین باشگاه جواب بدهد. صدا اختیاری است و فایل صوتی نگه داشته نمی‌شود.
+
+زبان پیش‌فرض فارسی است. کلید انگلیسی فقط برچسب‌ها را عوض می‌کند. دستیار به زبان همان پرسش جواب می‌دهد.
+
+تبلیغ و خرید درون‌برنامه‌ای ندارد. این برنامه برای کودکان زیر ۱۳ سال نیست.
+
+ناشر: Codaze Incorporated.

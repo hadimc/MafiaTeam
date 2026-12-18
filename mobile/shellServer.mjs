@@ -1,6 +1,6 @@
 /** Release phones load HTTPS only. The simulator may use http://localhost. */
 export function shellServer(envUrl) {
-  const raw = (envUrl || "https://mafiabazi.fly.dev").trim();
+  const raw = (envUrl || "https://mafia.app.codaze.com").trim();
   let parsed;
   try {
     parsed = new URL(raw);

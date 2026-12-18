@@ -10,7 +10,7 @@ export default async function PlatformCreateUserPage() {
   await requireSuperAdmin();
   const groups = await prisma.group.findMany({
     orderBy: { nameEn: "asc" },
-    select: { id: true, name: true, nameEn: true, slug: true },
+    select: { id: true, name: true, nameEn: true, slug: true, enabled: true },
   });
 
   return (
@@ -30,7 +30,7 @@ export default async function PlatformCreateUserPage() {
       <CreateAccountForm
         groups={groups.map((g) => ({
           id: g.id,
-          label: `${g.nameEn || g.name} · ${g.slug}`,
+          label: `${g.nameEn || g.name} · ${g.slug}${g.enabled ? "" : " · suspended"}`,
         }))}
       />
     </div>

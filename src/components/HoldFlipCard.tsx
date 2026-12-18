@@ -60,7 +60,7 @@ export function CardShowShell({
 }) {
   const { t } = useLang();
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-bg px-5 pb-6 pt-4">
+    <div className="safe-screen fixed inset-0 z-50 flex flex-col bg-bg px-5 pb-6">
       <div className="flex items-center justify-between gap-3">
         <p className="text-lg font-bold">{title}</p>
         <Button onClick={onClose} variant="secondary" size="sm" className="w-auto px-4">

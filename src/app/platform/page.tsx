@@ -1,7 +1,9 @@
 import { requireSuperAdmin } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { Button } from "@/components/ui";
 import { GroupIcon } from "@/components/GroupIcon";
 import { PlatformNav } from "./PlatformNav";
+import { GroupSuspendButton } from "./GroupSuspendButton";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +27,7 @@ function formatWhen(d: Date | null): string {
 export default async function PlatformPage() {
   await requireSuperAdmin();
   const groups = await prisma.group.findMany({
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ enabled: "desc" }, { createdAt: "desc" }],
     include: {
       _count: { select: { memberships: true, events: true } },
       memberships: {
@@ -71,9 +73,14 @@ export default async function PlatformPage() {
 
   return (
     <div className="flex flex-1 flex-col gap-4 py-2">
-      <div>
-        <h1 className="text-2xl font-bold text-ink">Mafia Platform</h1>
-        <p className="mt-1 text-[15px] text-muted">All Groups</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold text-ink">Mafia Platform</h1>
+          <p className="mt-1 text-[15px] text-muted">All Groups</p>
+        </div>
+        <Button href="/platform/groups/new" className="w-auto">
+          New group
+        </Button>
       </div>
       <PlatformNav current="groups" />
       <ul className="overflow-hidden rounded-2xl border border-line bg-panel">
@@ -99,9 +106,15 @@ export default async function PlatformPage() {
                   className="rounded-2xl"
                 />
                 <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-ink">{g.nameEn || g.name}</div>
+                  <div className="font-semibold text-ink">
+                    {g.nameEn || g.name}
+                    {g.enabled ? null : (
+                      <span className="ml-2 text-sm font-medium text-danger">suspended</span>
+                    )}
+                  </div>
                   {g.name ? <div className="text-sm text-muted">{g.name}</div> : null}
                 </div>
+                <GroupSuspendButton groupId={g.id} enabled={g.enabled} />
               </div>
               <div className="mt-2 space-y-1 text-sm text-muted" dir="ltr">
                 <div>
@@ -147,6 +160,11 @@ export default async function PlatformPage() {
                     })}
                   </ul>
                 )}
+              </div>
+              <div className="mt-3">
+                <Button href={`/platform/groups/${g.id}/invite`} size="sm" variant="secondary" className="w-auto">
+                  Invite
+                </Button>
               </div>
             </li>
           );

@@ -17,7 +17,7 @@ export async function GroupSwitcherBar({
   if (!user.activeGroupId) return null;
 
   const memberships = await prisma.groupMembership.findMany({
-    where: { userId: user.id },
+    where: { userId: user.id, group: { enabled: true } },
     include: { group: { select: { id: true, name: true, nameEn: true, iconPath: true } } },
     orderBy: { createdAt: "asc" },
   });

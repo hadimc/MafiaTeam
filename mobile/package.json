@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "pages": "node write-shell-pages.mjs",
-    "sync": "CAP_SERVER_URL=http://localhost:3000 node write-shell-pages.mjs && CAP_SERVER_URL=http://localhost:3000 cap sync ios",
+    "sync": "node write-shell-pages.mjs && cap sync ios",
     "sync:release": "node write-shell-pages.mjs && cap sync ios && cap sync android",
-    "ios": "CAP_SERVER_URL=http://localhost:3000 node write-shell-pages.mjs && CAP_SERVER_URL=http://localhost:3000 cap sync ios && CAP_SERVER_URL=http://localhost:3000 cap run ios --target-name \"iPhone 17\""
+    "ios": "node write-shell-pages.mjs && cap sync ios && cap run ios --target-name \"iPhone 17\""
   },
   "dependencies": {
     "@capacitor-community/speech-recognition": "9.0.0",

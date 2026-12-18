@@ -28,7 +28,7 @@ export async function refreshAppSession(
 
   const current = await getSessionUser();
   const memberships = await prisma.groupMembership.findMany({
-    where: { userId: rotated.userId },
+    where: { userId: rotated.userId, group: { enabled: true } },
     select: { groupId: true },
   });
   const preferred = current?.id === rotated.userId ? current.activeGroupId : null;

@@ -49,6 +49,7 @@ export function NativeSession() {
 
     void (async () => {
       const native = Capacitor.isNativePlatform();
+      if (native) document.documentElement.classList.add("native-app");
       if (!shouldRenewOnLaunch(native) || cancelled) return;
       markAppShell();
       await restorePhoneSession();

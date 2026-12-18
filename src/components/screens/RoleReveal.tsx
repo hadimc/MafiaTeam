@@ -48,7 +48,7 @@ export function RoleReveal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-bg px-5 pb-6 pt-4">
+    <div className="safe-screen fixed inset-0 z-50 flex flex-col bg-bg px-5 pb-6">
       <div className="mx-auto flex w-full max-w-md items-center justify-between gap-3">
         <p className="text-lg font-bold">{t("yourRole")}</p>
         {onClose ? (

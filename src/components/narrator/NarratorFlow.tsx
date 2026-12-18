@@ -236,7 +236,7 @@ export function NarratorFlow({ game }: { game: Game }) {
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg text-ink">
-      <header className="sticky top-0 z-30 border-b border-line bg-bg/95 px-4 pb-3 pt-3 backdrop-blur-md">
+      <header className="sticky-below-status sticky z-30 border-b border-line bg-bg/95 px-4 pb-3 pt-3 backdrop-blur-md">
         <div className="flex items-center gap-3">
           <span
             className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${

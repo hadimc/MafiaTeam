@@ -60,6 +60,7 @@
 html {
   color-scheme: dark;
   -webkit-text-size-adjust: 100%;
+  touch-action: manipulation;
 }
 
 html,
@@ -129,6 +130,32 @@ textarea {
 
 .safe-bottom {
   padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+/* A fixed offset, not env(safe-area-inset-top). On iOS that env value can
+   grow far past the status bar and push the page until taps miss the fields. */
+.safe-top {
+  padding-top: 0.5rem;
+}
+
+html.native-app .safe-top {
+  padding-top: 3.75rem;
+}
+
+.safe-screen {
+  padding-top: 1rem;
+}
+
+html.native-app .safe-screen {
+  padding-top: 4.25rem;
+}
+
+.sticky-below-status {
+  top: 0;
+}
+
+html.native-app .sticky-below-status {
+  top: 3.25rem;
 }
 
 .card-3d {

@@ -4,8 +4,8 @@ import { shellServer } from "./shellServer.mjs";
 const server = shellServer(process.env.CAP_SERVER_URL);
 
 const config: CapacitorConfig = {
-  appId: "app.mafiabazi.mobile",
-  appName: "MafiaTeam",
+  appId: "com.codaze.app.mafia",
+  appName: "PersianMafiaUltimated",
   webDir: "www",
   server: {
     url: server.url,

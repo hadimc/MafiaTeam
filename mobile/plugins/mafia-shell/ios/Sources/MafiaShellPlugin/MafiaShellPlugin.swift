@@ -3,7 +3,7 @@ import Capacitor
 import Foundation
 
 private enum RefreshKeychain {
-    static let service = "app.mafiabazi.mobile"
+    static let service = "com.codaze.app.mafia"
     static let account = "refresh-token"
 
     static func save(_ token: String) throws {
