@@ -151,11 +151,11 @@ html.native-app .safe-screen {
 }
 
 .sticky-below-status {
-  top: 0;
+  top: var(--app-top-height, 0px);
 }
 
 html.native-app .sticky-below-status {
-  top: 3.25rem;
+  top: var(--app-top-height, 3.25rem);
 }
 
 .card-3d {

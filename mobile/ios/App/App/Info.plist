@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>PersianMafiaUltimated</string>
+	<string>Persian Mafia Ultimated</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
@@ -49,9 +49,9 @@
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>PersianMafiaUltimated uses the microphone so the assistant can hear the player.</string>
+	<string>Persian Mafia Ultimated uses the microphone so the assistant can hear the player.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>
-	<string>PersianMafiaUltimated uses speech recognition so the assistant can turn speech into text.</string>
+	<string>Persian Mafia Ultimated uses speech recognition so the assistant can turn speech into text.</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 </dict>

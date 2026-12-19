@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { LANG_COOKIE, readLangCookie } from "@/lib/i18n";
 
 export const metadata: Metadata = {
-  title: "Delete account · Persian Mafia Unlimited",
+  title: "Delete account · Persian Mafia Ultimated",
 };
 
 export default async function DeleteAccountPage() {
@@ -14,15 +14,15 @@ export default async function DeleteAccountPage() {
     <article className="space-y-6 py-2 text-[15px] leading-7 text-ink">
       <header>
         <h1 className="text-2xl font-bold">
-          {fa ? "حذف حساب Persian Mafia Unlimited" : "Delete your Persian Mafia Unlimited account"}
+          {fa ? "حذف حساب شبهای مافیا نامحدود" : "Delete your Persian Mafia Ultimated account"}
         </h1>
-        <p className="mt-2 text-muted">Persian Mafia Unlimited · Codaze Incorporated</p>
+        <p className="mt-2 text-muted">{fa ? "شبهای مافیا نامحدود · Codaze Incorporated" : "Persian Mafia Ultimated · Codaze Incorporated"}</p>
       </header>
 
       <p>
         {fa
-          ? "این صفحه برای برنامهٔ Persian Mafia Unlimited از Codaze Incorporated است. برای درخواست حذف حساب لازم نیست برنامه را باز کنید."
-          : "This page is for the Persian Mafia Unlimited app by Codaze Incorporated. You can request deletion without opening the app."}
+          ? "این صفحه برای برنامهٔ شبهای مافیا نامحدود از Codaze Incorporated است. برای درخواست حذف حساب لازم نیست برنامه را باز کنید."
+          : "This page is for the Persian Mafia Ultimated app by Codaze Incorporated. You can request deletion without opening the app."}
       </p>
 
       <section className="space-y-2">
@@ -30,15 +30,15 @@ export default async function DeleteAccountPage() {
         <ol className="list-decimal space-y-2 ps-5">
           <li>
             {fa ? "از همان ایمیلی که روی حساب است به " : "From the email address on your account, write to "}
-            <a className="text-accent" href="mailto:contact@codaze.com?subject=Delete%20my%20Persian%20Mafia%20Unlimited%20account">
+            <a className="text-accent" href="mailto:contact@codaze.com?subject=Delete%20my%20Persian%20Mafia%20Ultimated%20account">
               contact@codaze.com
             </a>
             {fa ? " بنویسید." : "."}
           </li>
           <li>
             {fa
-              ? "موضوع نامه را بگذارید: Delete my Persian Mafia Unlimited account"
-              : "Use the subject: Delete my Persian Mafia Unlimited account"}
+              ? "موضوع نامه را بگذارید: Delete my Persian Mafia Ultimated account"
+              : "Use the subject: Delete my Persian Mafia Ultimated account"}
           </li>
           <li>
             {fa

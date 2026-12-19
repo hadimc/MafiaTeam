@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { LANG_COOKIE, readLangCookie } from "@/lib/i18n";
 
 export const metadata: Metadata = {
-  title: "Privacy · PersianMafiaUltimated",
+  title: "Privacy · Persian Mafia Ultimated",
 };
 
 export default async function PrivacyPage() {
@@ -16,7 +16,7 @@ export default async function PrivacyPage() {
       <header>
         <h1 className="text-2xl font-bold">{fa ? "حریم خصوصی" : "Privacy policy"}</h1>
         <p className="mt-2 text-muted">
-          {fa ? "PersianMafiaUltimated · Codaze Incorporated · ۱۶ دسامبر ۲۰۲۶" : "PersianMafiaUltimated · Codaze Incorporated · December 16, 2026"}
+          {fa ? "شبهای مافیا نامحدود · Codaze Incorporated · ۱۶ دسامبر ۲۰۲۶" : "Persian Mafia Ultimated · Codaze Incorporated · December 16, 2026"}
         </p>
       </header>
 

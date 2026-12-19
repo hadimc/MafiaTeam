@@ -927,13 +927,107 @@ export async function recordGunnerShotAction(gameId: string, holderId: string, t
   );
 
   if (bulletType === "real") {
-    const result = await eliminatePlayerAction(gameId, targetPlayerId, "gunner_shot");
+    const result = await eliminatePlayerAction(
+      gameId,
+      targetPlayerId,
+      "gunner_shot",
+      JSON.stringify({ via: "gunner_shot" }),
+    );
     revalidateGame(gameId, game.event.slug);
     if (result && "jackOut" in result && result.jackOut) return { bulletType, jackOut: result.jackOut };
     return { bulletType };
   }
   revalidateGame(gameId, game.event.slug);
   return { bulletType };
+}
+
+/** Undo a day shot so the holder has the gun again. A real round also returns anyone that shot removed. */
+export async function undoGunnerShotAction(gameId: string, shotId: string) {
+  const { user, game } = await narratorGame(gameId);
+  const shot = game.actions.find(
+    (action) => action.id === shotId && action.actionType === "gunnerShot" && action.dayNumber === game.currentDay,
+  );
+  if (!shot?.targetPlayerId) return { error: "not_found" as const };
+  let bulletType = "fake";
+  try {
+    const meta = JSON.parse(shot.metadata || "{}") as { bulletType?: string };
+    if (meta.bulletType === "real") bulletType = "real";
+  } catch {
+    bulletType = "fake";
+  }
+
+  await prisma.gameAction.update({ where: { id: shot.id }, data: { reversed: true } });
+
+  if (bulletType === "real") {
+    const target = await prisma.gamePlayer.findUnique({
+      where: { id: shot.targetPlayerId },
+      include: { user: true },
+    });
+    if (target && !target.alive && target.eliminationReason === "gunner_shot") {
+      await prisma.gamePlayer.update({
+        where: { id: target.id },
+        data: { alive: true, eliminatedAt: null, eliminationReason: null },
+      });
+      await prisma.gameAction.updateMany({
+        where: {
+          gameId,
+          dayNumber: game.currentDay,
+          actionType: "eliminate",
+          targetPlayerId: target.id,
+          reversed: false,
+        },
+        data: { reversed: true },
+      });
+      await log(
+        gameId,
+        game.currentDay,
+        game.currentPhase,
+        user.id,
+        "revive",
+        `${target.user.displayName} برگشت`,
+        `${target.user.displayNameEn || target.user.displayName} returned after the shot was undone`,
+        target.id,
+        JSON.stringify({ via: "gunner_shot" }),
+      );
+    }
+    const jack = await prisma.gamePlayer.findFirst({
+      where: { gameId, roleKey: "jack", alive: false, eliminationReason: "jack_curse" },
+    });
+    const curse = activeJackCurse(game.actions);
+    const jackOutToday = game.actions.some(
+      (action) => action.actionType === "jackOut" && action.dayNumber === game.currentDay && action.targetPlayerId === jack?.id,
+    );
+    if (jack && jackOutToday && curse?.playerId === shot.targetPlayerId) {
+      await prisma.gamePlayer.update({
+        where: { id: jack.id },
+        data: { alive: true, eliminatedAt: null, eliminationReason: null },
+      });
+      await prisma.gameAction.updateMany({
+        where: {
+          gameId,
+          dayNumber: game.currentDay,
+          actionType: "jackOut",
+          targetPlayerId: jack.id,
+          reversed: false,
+        },
+        data: { reversed: true },
+      });
+      await log(
+        gameId,
+        game.currentDay,
+        game.currentPhase,
+        user.id,
+        "revive",
+        `جک برگشت`,
+        `Jack returned after the shot was undone`,
+        jack.id,
+        JSON.stringify({ via: "gunner_shot" }),
+      );
+    }
+  }
+
+  revalidateGame(gameId, game.event.slug);
+  return { ok: true as const };
 }
 
 export async function clearTonightAction(gameId: string, actionType: string) {

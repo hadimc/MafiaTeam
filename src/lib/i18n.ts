@@ -1,7 +1,7 @@
 export type Lang = "fa" | "en";
 
 export const dictionary = {
-  appName: { fa: "مافیا تیم", en: "PersianMafiaUltimated" },
+  appName: { fa: "شبهای مافیا نامحدود", en: "Persian Mafia Ultimated" },
   tagline: { fa: "شب مافیا، بدون کاغذ", en: "Host, deal, and moderate live Mafia nights" },
   privacyPolicy: { fa: "حریم خصوصی", en: "Privacy" },
   termsOfService: { fa: "شرایط استفاده", en: "Terms" },
@@ -629,6 +629,10 @@ export const dictionary = {
   holdsGun: { fa: "تفنگ دارد", en: "holds a gun" },
   fired: { fa: "شلیک کرد", en: "Fired" },
   shotAtWhom: { fa: "به چه کسی شلیک کرد؟", en: "who did they shoot?" },
+  usedGun: { fa: "تفنگش را استفاده کرد", en: "used their gun" },
+  shotRealLeft: { fa: "تیر جنگی بود. این بازیکن بیرون می‌رود:", en: "Real round. This player leaves:" },
+  shotBlank: { fa: "تیر مشقی بود. کسی بیرون نمی‌رود.", en: "Blank round. Nobody leaves." },
+  undoShot: { fa: "برگرداندن شلیک", en: "Undo shot" },
   whoGoesToDefense: { fa: "چه کسانی به دفاع رفتند؟", en: "Who goes to defense?" },
   defenders: { fa: "در دفاع", en: "On defense" },
   defendersHint: {
@@ -717,6 +721,7 @@ export const dictionary = {
     fa: "وقتی کارت دیده شد از دسته بیرون می‌رود.",
     en: "Once seen, this card leaves the deck.",
   },
+  exitingPlayerRole: { fa: "نقش بازیکن خارج‌شونده", en: "Exiting player’s role" },
 
   hello: { fa: "سلام،", en: "Hi," },
   tonight: { fa: "بازی‌های پیش رو", en: "Coming up" },

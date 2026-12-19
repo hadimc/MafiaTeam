@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">PersianMafiaUltimated</string>
-    <string name="title_activity_main">PersianMafiaUltimated</string>
+    <string name="app_name">Persian Mafia Ultimated</string>
+    <string name="title_activity_main">Persian Mafia Ultimated</string>
     <string name="package_name">com.codaze.app.mafia</string>
     <string name="custom_url_scheme">com.codaze.app.mafia</string>
 </resources>

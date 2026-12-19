@@ -227,6 +227,7 @@ export function dayTasks(
   mayorCouponDay: number | null = null,
   livingRoles: Set<string> | null = null,
   hasActiveGunHolder = false,
+  lotteryNeeded = true,
 ) {
   const set = new Set(scriptRoles);
   const living = (key: string) => !livingRoles || livingRoles.has(key);
@@ -241,6 +242,7 @@ export function dayTasks(
     if (task.key === "dayShot") {
       return stage.n >= 1 && set.has("gunner") && (living("gunner") || hasActiveGunHolder);
     }
+    if (task.key === "lottery") return stage.n >= 1 && lotteryNeeded;
     if (task.key === "removePlayers") return stage.n >= 1;
     return stage.n >= 1;
   });
@@ -558,6 +560,37 @@ export function gunnerAmmo(actions: GunnerLogAction[]) {
     fakeLeft: Math.max(0, GUNNER_FAKE_MAX - fakeUsed),
     realLeft: Math.max(0, GUNNER_REAL_MAX - realUsed),
   };
+}
+
+export type GunnerShot = {
+  id: string;
+  holderId: string;
+  targetId: string;
+  bulletType: GunnerBullet;
+};
+
+/** Shots already recorded on this day, oldest first. */
+export function gunnerShotsOnDay(
+  actions: (GunnerLogAction & { id: string })[],
+  dayNumber: number,
+): GunnerShot[] {
+  const shots: GunnerShot[] = [];
+  for (const action of actions) {
+    if (action.actionType !== "gunnerShot" || action.dayNumber !== dayNumber || !action.targetPlayerId) continue;
+    try {
+      const meta = JSON.parse(action.metadata || "{}") as { holderId?: string; bulletType?: string };
+      if (!meta.holderId) continue;
+      shots.push({
+        id: action.id,
+        holderId: meta.holderId,
+        targetId: action.targetPlayerId,
+        bulletType: meta.bulletType === "real" ? "real" : "fake",
+      });
+    } catch {
+      // A shot without a holder cannot be shown or undone from this step.
+    }
+  }
+  return shots;
 }
 
 /** Living players currently holding a gun the Gunner gave them that they have not fired yet. */

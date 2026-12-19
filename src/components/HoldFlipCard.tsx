@@ -107,12 +107,15 @@ export function ExitCardShow({
   card,
   onClose,
   onDrawn,
+  exitingPlayer,
 }: {
-  card: { id: string; name: string; nameEn: string; description: string; descriptionEn: string };
+  card: { id: string; key: string; name: string; nameEn: string; description: string; descriptionEn: string };
   onClose: () => void;
   onDrawn: () => void;
+  exitingPlayer?: { name: string; role: string } | null;
 }) {
   const { t, fa } = useLang();
+  const reveal = card.key === "reveal" && exitingPlayer;
   return (
     <CardShowShell title={t("exitCard")} onClose={onClose}>
       <FlipCard
@@ -123,6 +126,12 @@ export function ExitCardShow({
           <div className="flex h-full flex-col items-center justify-center gap-5 px-6 py-8 text-center">
             <p className="text-3xl font-bold leading-snug">{fa ? card.name : card.nameEn}</p>
             <p className="text-[15px] leading-7 text-white/85">{fa ? card.description : card.descriptionEn}</p>
+            {reveal ? (
+              <p className="text-lg font-semibold leading-7">
+                {exitingPlayer.name}
+                <span className="mt-1 block text-2xl">{exitingPlayer.role}</span>
+              </p>
+            ) : null}
           </div>
         }
       />

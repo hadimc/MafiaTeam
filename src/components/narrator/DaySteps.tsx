@@ -11,8 +11,11 @@ import {
   beautifulMindHasGuess,
   beautifulMindKindsAvailable,
   gunnerActiveHolders,
+  gunnerShotsOnDay,
   handcuffsTarget,
   lastNightReport,
+  sixthSenseGuess,
+  tonightAction,
   tonightBeautifulMindGuess,
   type BeautifulMindKind,
   type GunnerBullet,
@@ -22,12 +25,12 @@ import { Button, Icon, Segmented } from "@/components/ui";
 import {
   clearBeautifulMindGuessAction,
   clearDayChoiceAction,
-  discardBeautifulMindAction,
   discardExitCardAction,
   eliminatePlayerAction,
   recordBeautifulMindGuessAction,
   recordExitVoteAction,
   recordGunnerShotAction,
+  undoGunnerShotAction,
   recordMayorAction,
   recordStageAction,
   revivePlayerAction,
@@ -74,6 +77,9 @@ function NightBriefStep({ p }: { p: DayProps }) {
   const kane = report.kaneMafiaMarkId ? byId.get(report.kaneMafiaMarkId) : undefined;
   const leaveNames = joinNames(leave.map((player) => name(player.user)), lang);
   const backNames = joinNames(back.map((player) => name(player.user)), lang);
+  const sixth = tonightAction(game.actions, game.currentDay - 1, "sixthSense");
+  const sixthPlayer =
+    sixthSenseGuess(sixth) === "correct" && sixth?.targetPlayerId ? byId.get(sixth.targetPlayerId) : undefined;
   const lines: string[] = [];
   if (lang === "fa") {
     lines.push(
@@ -86,6 +92,11 @@ function NightBriefStep({ p }: { p: DayProps }) {
       lines.push(`${name(player.user)} ${player.roleName} بود.`);
     }
     if (kane) lines.push(`${name(kane.user)} ${kane.roleName} است.`);
+    if (sixthPlayer) {
+      lines.push(
+        `با حس ششم پدرخوانده، نقش ${name(sixthPlayer.user)} که ${sixthPlayer.roleName} بود درست حدس زده شد.`,
+      );
+    }
   } else {
     lines.push(
       leave.length === 0
@@ -97,6 +108,11 @@ function NightBriefStep({ p }: { p: DayProps }) {
       lines.push(`${name(player.user)} was ${player.roleNameEn}.`);
     }
     if (kane) lines.push(`${name(kane.user)} is ${kane.roleNameEn}.`);
+    if (sixthPlayer) {
+      lines.push(
+        `With the Godfather’s sixth sense, ${name(sixthPlayer.user)}’s role of ${sixthPlayer.roleNameEn} was guessed correctly.`,
+      );
+    }
   }
   const kaneLeaving = leave.find((player) => player.roleKey === "kane");
   const notes = [...game.actions]
@@ -256,12 +272,43 @@ function DayShotStep({ p }: { p: DayProps }) {
   const holders = [...gunnerActiveHolders(game.actions).entries()]
     .map(([playerId, gift]) => ({ player: byId.get(playerId), ...gift }))
     .filter((row): row is { player: Player; bulletType: GunnerBullet; day: number } => Boolean(row.player?.alive));
-  if (holders.length === 0) {
+  const shots = gunnerShotsOnDay(game.actions, game.currentDay);
+  if (holders.length === 0 && shots.length === 0) {
     return <PrivateNote>{t("nobodyHasGun")}</PrivateNote>;
   }
   const shooter = holders.find((row) => row.player.id === firing);
   return (
     <>
+      {shots.map((shot) => {
+        const holder = byId.get(shot.holderId);
+        const target = byId.get(shot.targetId);
+        return (
+          <PrivateNote key={shot.id} tone={shot.bulletType === "real" ? "warn" : "ok"}>
+            <p>
+              <span className="font-bold">{name(holder?.user)}</span> {t("usedGun")}
+              {target ? ` — ${name(target.user)}` : ""}
+            </p>
+            <p className="mt-1">
+              {shot.bulletType === "real" ? (
+                <>
+                  {t("shotRealLeft")} <span className="font-bold">{name(target?.user)}</span>
+                </>
+              ) : (
+                t("shotBlank")
+              )}
+            </p>
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-2"
+              onClick={() => p.act(() => undoGunnerShotAction(game.id, shot.id))}
+            >
+              <Icon name="undo" className="h-4 w-4" />
+              {t("undoShot")}
+            </Button>
+          </PrivateNote>
+        );
+      })}
       <div className="space-y-2">
         {holders.map((row) => (
           <div
@@ -401,9 +448,11 @@ function ElimVoteStep({ p }: { p: DayProps }) {
         <ChoiceButton active={vote?.result === "none"} onClick={() => p.act(() => recordExitVoteAction(game.id, null))}>
           {t("exitVoteNobody")}
         </ChoiceButton>
-        <ChoiceButton active={vote?.result === "tie"} onClick={() => p.act(() => recordExitVoteAction(game.id, null, true))}>
-          {t("exitVoteTie")}
-        </ChoiceButton>
+        {p.defenders.length === 1 && vote?.result !== "tie" ? null : (
+          <ChoiceButton active={vote?.result === "tie"} onClick={() => p.act(() => recordExitVoteAction(game.id, null, true))}>
+            {t("exitVoteTie")}
+          </ChoiceButton>
+        )}
       </div>
       {vote?.result === "tie" ? <PrivateNote>{t("exitVoteTieNote")}</PrivateNote> : null}
     </>
@@ -491,8 +540,22 @@ function exitCardDrawn(game: Game, cardId: string) {
   });
 }
 
+function revealRoleNote(game: Game) {
+  const drawn = [...game.actions].reverse().find((action) => {
+    if (action.actionType !== "exit_card" || action.dayNumber !== game.currentDay) return false;
+    try {
+      return (JSON.parse(action.metadata || "{}") as { key?: string }).key === "reveal";
+    } catch {
+      return false;
+    }
+  });
+  if (!drawn) return null;
+  const id = drawn.targetPlayerId ?? dayExit(game).proposedId;
+  return id ? game.players.find((player) => player.id === id) ?? null : null;
+}
+
 function ExitCardStep({ p }: { p: DayProps }) {
-  const { t, pick } = useLang();
+  const { t, pick, name } = useLang();
   const { game } = p;
   const snapshot = readSnapshot(game.scenarioSnapshot);
   const remaining = snapshot.exitCards.filter((card) => !card.used);
@@ -508,6 +571,7 @@ function ExitCardStep({ p }: { p: DayProps }) {
       }
     });
   const cuffed = handcuffsTarget(game.actions, game.currentDay);
+  const revealed = revealRoleNote(game);
   return (
     <>
       {remaining.length === 0 ? (
@@ -528,6 +592,13 @@ function ExitCardStep({ p }: { p: DayProps }) {
           </div>
         </>
       )}
+      {revealed ? (
+        <PrivateNote title={t("exitingPlayerRole")}>
+          <p className="font-bold">
+            {name(revealed.user)} — {pick(revealed.roleName, revealed.roleNameEn)}
+          </p>
+        </PrivateNote>
+      ) : null}
       <PrivateNote title={t("manageExitCards")}>
         {remaining.length ? (
           <ul className="mt-2 space-y-2">
@@ -671,23 +742,11 @@ function BeautifulMind({ game, act }: { game: Game; act: DayProps["act"] }) {
     );
   }
 
-  if (state === "absent" || state === "drawn") return null;
+  if (state !== "in_deck") return null;
   const useful = beautifulMindHasGuess(game.players, game.actions);
-  if (state === "in_deck") {
-    return (
-      <PrivateNote tone={useful ? "muted" : "warn"} title={t("beautifulMind")}>
-        <p>{useful ? t("beautifulMindHint") : t("beautifulMindUseless")}</p>
-        <Button variant="secondary" size="sm" className="mt-2" onClick={() => act(() => discardBeautifulMindAction(game.id))}>
-          {t("removeBeautifulMind")}
-        </Button>
-      </PrivateNote>
-    );
-  }
   return (
-    <PrivateNote title={t("beautifulMindRemoved")}>
-      <Button variant="secondary" size="sm" className="mt-1" onClick={() => act(() => discardBeautifulMindAction(game.id))}>
-        {t("putBeautifulMindBack")}
-      </Button>
+    <PrivateNote tone={useful ? "muted" : "warn"} title={t("beautifulMind")}>
+      <p>{useful ? t("beautifulMindHint") : t("beautifulMindUseless")}</p>
     </PrivateNote>
   );
 }

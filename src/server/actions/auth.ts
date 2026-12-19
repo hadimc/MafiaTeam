@@ -172,8 +172,8 @@ export async function signupAction(
     const url = verifyUrl(token);
     const mail = await sendMail({
       to: email,
-      subject: "Verify your MafiaTeam email",
-      text: `Verify your email for MafiaTeam:\n${url}\nThis link expires in 48 hours.`,
+      subject: "Verify your Persian Mafia Ultimated email",
+      text: `Verify your email for Persian Mafia Ultimated:\n${url}\nThis link expires in 48 hours.`,
     });
     if (!mail.delivered && process.env.NODE_ENV !== "production") {
       console.info("[auth] verify URL (dev only):", url);

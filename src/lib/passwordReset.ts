@@ -6,8 +6,8 @@ export async function issuePasswordReset(user: { id: string; email: string }) {
   const url = resetUrl(token);
   const mail = await sendMail({
     to: user.email,
-    subject: "MafiaTeam password reset",
-    text: `Reset your MafiaTeam password:\n${url}\nThis link expires in 24 hours.`,
+    subject: "Persian Mafia Ultimated password reset",
+    text: `Reset your Persian Mafia Ultimated password:\n${url}\nThis link expires in 24 hours.`,
   });
   return { url, mail };
 }

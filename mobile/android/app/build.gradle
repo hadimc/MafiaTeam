@@ -19,7 +19,7 @@ android {
     defaultConfig {
         applicationId "com.codaze.app.mafia"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
+        versionCode 4
         versionName "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -43,7 +43,12 @@ android {
             if (keystorePropertiesFile.exists()) {
                 signingConfig signingConfigs.release
             }
+            // AGP 9.3+: code shrinking, obfuscation, and resource shrinking.
+            optimization {
+                enable = true
+            }
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

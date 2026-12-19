@@ -5,7 +5,7 @@ const server = shellServer(process.env.CAP_SERVER_URL);
 
 const config: CapacitorConfig = {
   appId: "com.codaze.app.mafia",
-  appName: "PersianMafiaUltimated",
+  appName: "Persian Mafia Ultimated",
   webDir: "www",
   server: {
     url: server.url,

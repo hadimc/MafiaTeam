@@ -14,10 +14,14 @@ const vazir = Vazirmatn({
   subsets: ["arabic", "latin"],
 });
 
-export const metadata: Metadata = {
-  title: "PersianMafiaUltimated",
-  description: "Organize, deal, and moderate in-person Mafia nights",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const store = await cookies();
+  const fa = readLangCookie(store.get(LANG_COOKIE)?.value) === "fa";
+  return {
+    title: fa ? "شبهای مافیا نامحدود" : "Persian Mafia Ultimated",
+    description: "Organize, deal, and moderate in-person Mafia nights",
+  };
+}
 
 export const viewport: Viewport = {
   width: "device-width",

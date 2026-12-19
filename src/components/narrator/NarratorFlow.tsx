@@ -64,6 +64,15 @@ function stageOrder(stage: Stage) {
   return stage.n * 2 + (stage.kind === "night" ? 1 : 0);
 }
 
+function exitingPlayer(game: Game, lang: "fa" | "en") {
+  const player = game.players.find((item) => item.id === dayExit(game).proposedId);
+  if (!player) return null;
+  return {
+    name: lang === "fa" ? player.user.displayName : player.user.displayNameEn || player.user.displayName,
+    role: lang === "fa" ? player.roleName : player.roleNameEn || player.roleName,
+  };
+}
+
 export function NarratorFlow({ game }: { game: Game }) {
   const { t, lang, n, name } = useLang();
   useGameLive(game.id);
@@ -86,9 +95,20 @@ export function NarratorFlow({ game }: { game: Game }) {
   const mayorCoupon = game.actions.find(
     (action) => action.actionType === "mayorVeto" || action.actionType === "mayorCoupon",
   );
+  const [defendersByDay, setDefendersByDay] = useState<Record<number, string[]>>({});
+  const defenders = defendersByDay[stage.n] ?? [];
+  // One defender cannot tie, so the Blue / Green lottery is only for a recorded tie.
+  const lotteryNeeded = defenders.length !== 1 || dayExit(game).vote?.result === "tie";
   const tasks =
     stage.kind === "day"
-      ? dayTasks(stage, scriptRoles, mayorCoupon?.dayNumber ?? null, livingRoles, gunnerActiveHolders(game.actions).size > 0)
+      ? dayTasks(
+          stage,
+          scriptRoles,
+          mayorCoupon?.dayNumber ?? null,
+          livingRoles,
+          gunnerActiveHolders(game.actions).size > 0,
+          lotteryNeeded,
+        )
       : nightTasks(
           stage,
           dead.length > 0,
@@ -122,7 +142,6 @@ export function NarratorFlow({ game }: { game: Game }) {
   const step = steps[index] ?? null;
   const goTo = (next: number) => setCursor({ order, step: steps[next] ?? null, index: next });
 
-  const [defendersByDay, setDefendersByDay] = useState<Record<number, string[]>>({});
   const [pendingId, setPendingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -572,6 +591,7 @@ export function NarratorFlow({ game }: { game: Game }) {
       {exitCard ? (
         <ExitCardShow
           card={exitCard}
+          exitingPlayer={exitingPlayer(game, lang)}
           onClose={() => setExitCard(null)}
           onDrawn={() => {
             const drawerId = dayExit(game).proposedId ?? undefined;

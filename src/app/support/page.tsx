@@ -3,7 +3,7 @@ import { cookies } from "next/headers";
 import { LANG_COOKIE, readLangCookie } from "@/lib/i18n";
 
 export const metadata: Metadata = {
-  title: "Support · PersianMafiaUltimated",
+  title: "Support · Persian Mafia Ultimated",
 };
 
 export default async function SupportPage() {
@@ -14,7 +14,7 @@ export default async function SupportPage() {
     <article className="space-y-6 py-2 text-[15px] leading-7 text-ink">
       <header>
         <h1 className="text-2xl font-bold">{fa ? "پشتیبانی" : "Support"}</h1>
-        <p className="mt-2 text-muted">PersianMafiaUltimated · Codaze Incorporated</p>
+        <p className="mt-2 text-muted">{fa ? "شبهای مافیا نامحدود · Codaze Incorporated" : "Persian Mafia Ultimated · Codaze Incorporated"}</p>
       </header>
       <p>
         {fa
