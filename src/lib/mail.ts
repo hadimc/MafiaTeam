@@ -11,7 +11,7 @@ export function isDeliverableEmail(email: string) {
 }
 
 function mailFrom() {
-  return process.env.MAIL_FROM || process.env.SMTP_USER || "MafiaTeam <noreply@mafiateam.local>";
+  return process.env.MAIL_FROM || process.env.SMTP_USER || "Persian Mafia Ultimated <noreply@mafiateam.local>";
 }
 
 function smtpConfigured() {

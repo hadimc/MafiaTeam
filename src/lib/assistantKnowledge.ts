@@ -54,7 +54,7 @@ export function buildAssistantKnowledge(lang: "fa" | "en", extraRules?: Knowledg
   const lines: string[] = [];
   const fa = lang === "fa";
 
-  lines.push(fa ? "# دانش باشگاه مافیا تیم" : "# MafiaTeam club knowledge");
+  lines.push(fa ? "# دانش باشگاه شبهای مافیا نامحدود" : "# Persian Mafia Ultimated club knowledge");
   lines.push("");
   lines.push(fa ? "## شرایط برد" : "## Win conditions");
   for (const line of WIN_RULES[lang]) lines.push(`- ${line}`);
@@ -135,7 +135,7 @@ export function detectAssistantLang(text: string): "fa" | "en" {
 export function buildAssistantSystemPrompt(lang: "fa" | "en", extraRules?: KnowledgeRule[]) {
   const fa = lang === "fa";
   return [
-    "You are the MafiaTeam club rules assistant for live table play (roles, exit cards, house rules, day/night).",
+    "You are the Persian Mafia Ultimated club rules assistant for live table play (roles, exit cards, house rules, day/night).",
     "",
     fa
       ? "زبان پاسخ: فقط فارسی. زبان رابط اپ یا زبان قبلی مکالمه را نادیده بگیر؛ فقط به زبان همین سؤال جواب بده."

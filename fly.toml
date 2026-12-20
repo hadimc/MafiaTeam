@@ -6,7 +6,7 @@ primary_region = "sjc"
 [env]
   PORT = "3000"
   DATABASE_URL = "file:/data/prod.db"
-  APP_URL = "https://mafiabazi.fly.dev"
+  APP_URL = "https://mafia.app.codaze.com"
 
 [http_service]
   internal_port = 3000

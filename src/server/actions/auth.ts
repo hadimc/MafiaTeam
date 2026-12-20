@@ -4,12 +4,22 @@ import bcrypt from "bcryptjs";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/db";
-import { clearSession, safeNextPath, setSession } from "@/lib/auth";
+import {
+  appShellRequest,
+  clearSession,
+  getSessionUser,
+  safeNextPath,
+  setRefreshHandoff,
+  setSession,
+  takeRefreshHandoff,
+} from "@/lib/auth";
 import { verifyCaptcha } from "@/lib/captcha";
 import { sendMail } from "@/lib/mail";
 import { issuePasswordReset } from "@/lib/passwordReset";
 import { hitRateLimit } from "@/lib/rateLimit";
-import { issueToken, uniqueUsername, verifyUrl, consumeToken } from "@/lib/tokens";
+import { issueToken, uniqueUsername, verifyUrl } from "@/lib/tokens";
+import { APP_COOKIE_HOURS, APP_SESSION_DAYS } from "@/lib/sessionLifetime";
+import { revokeRefreshTokens } from "@/lib/appSession";
 
 export type AuthState = { error?: string } | null;
 export type ForgotState = { error?: string; sent?: boolean } | null;
@@ -44,17 +54,26 @@ export async function loginAction(_prev: AuthState, formData: FormData): Promise
   if (!bcrypt.compareSync(password, user.passwordHash)) return { error: "invalid" };
 
   const memberships = await prisma.groupMembership.findMany({
-    where: { userId: user.id },
+    where: { userId: user.id, group: { enabled: true } },
     select: { groupId: true },
   });
   const { pickActiveGroupId } = await import("@/lib/group");
   const activeGroupId = pickActiveGroupId(memberships, null);
 
-  await setSession({ id: user.id, activeGroupId });
+  if (await appShellRequest()) {
+    await setSession({ id: user.id, activeGroupId, hours: APP_COOKIE_HOURS });
+    const refresh = await issueToken(user.id, "refresh", APP_SESSION_DAYS * 24);
+    await setRefreshHandoff(refresh);
+  } else {
+    await setSession({ id: user.id, activeGroupId });
+  }
   redirect(safeNextPath(String(formData.get("next") ?? "")));
 }
 
 export async function logoutAction() {
+  const user = await getSessionUser();
+  if (user) await revokeRefreshTokens(user.id);
+  await takeRefreshHandoff();
   await clearSession();
   redirect("/login");
 }
@@ -153,8 +172,8 @@ export async function signupAction(
     const url = verifyUrl(token);
     const mail = await sendMail({
       to: email,
-      subject: "Verify your MafiaTeam email",
-      text: `Verify your email for MafiaTeam:\n${url}\nThis link expires in 48 hours.`,
+      subject: "Verify your Persian Mafia Ultimated email",
+      text: `Verify your email for Persian Mafia Ultimated:\n${url}\nThis link expires in 48 hours.`,
     });
     if (!mail.delivered && process.env.NODE_ENV !== "production") {
       console.info("[auth] verify URL (dev only):", url);
@@ -166,21 +185,3 @@ export async function signupAction(
   return { sent: true };
 }
 
-export async function verifyEmailAction(token: string) {
-  const user = await consumeToken(token, "verify");
-  if (!user) return { error: "invalid" as const };
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { emailVerifiedAt: new Date() },
-  });
-  const memberships = await prisma.groupMembership.findMany({
-    where: { userId: user.id },
-    select: { groupId: true },
-  });
-  const { pickActiveGroupId } = await import("@/lib/group");
-  await setSession({
-    id: user.id,
-    activeGroupId: pickActiveGroupId(memberships, null),
-  });
-  redirect("/dashboard");
-}

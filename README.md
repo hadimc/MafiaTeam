@@ -26,6 +26,23 @@ Demo seed login: username `host`, password `ChangeMe123`. The example roster is 
 
 Do not commit `.env`, `.env.local`, or SQLite databases either.
 
+## iOS simulator
+
+The iOS app loads the Next server. Start the site first:
+
+```bash
+npm run dev
+```
+
+In another terminal, with the iPhone 17 simulator booted:
+
+```bash
+cd mobile
+npm run ios
+```
+
+`CAP_SERVER_URL` is baked in at sync time. Omit it to point the app at `https://mafia.app.codaze.com`. Set `CAP_SERVER_URL=http://localhost:3000` when the simulator should use the local server.
+
 ## Multi-Group (گروه)
 
 Accounts can sign up at `/signup` (Turnstile captcha in production). After email verification, create a Group at `/groups/new`. Group admins invite members by email (same invite UX as before). Users with multiple Groups switch via the Group dropdown; a single Group is selected automatically. Platform super-admins (`SUPER_ADMIN_USERNAME` / `isSuperAdmin`) can list Groups at `/platform`.

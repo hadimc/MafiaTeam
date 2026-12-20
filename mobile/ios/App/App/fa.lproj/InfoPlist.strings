@@ -1,0 +1,3 @@
+"CFBundleDisplayName" = "شبهای مافیا نامحدود";
+"NSMicrophoneUsageDescription" = "شبهای مافیا نامحدود از میکروفون استفاده می‌کند تا دستیار صدای بازیکن را بشنود.";
+"NSSpeechRecognitionUsageDescription" = "شبهای مافیا نامحدود از تشخیص گفتار استفاده می‌کند تا دستیار حرف را به متن تبدیل کند.";

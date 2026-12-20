@@ -49,6 +49,8 @@ model Group {
   slug        String   @unique
   /// Relative path under the uploads root, e.g. groups/{id}.jpg
   iconPath    String?
+  /// Suspended Groups stay in the record, but members cannot open them.
+  enabled     Boolean  @default(true)
   createdAt   DateTime @default(now())
   createdById String?
 

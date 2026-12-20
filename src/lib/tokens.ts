@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { prisma } from "./db";
 
-export type TokenType = "invite" | "reset" | "verify";
+export type TokenType = "invite" | "reset" | "verify" | "refresh";
 
 export function hashToken(token: string) {
   return createHash("sha256").update(token).digest("hex");
@@ -29,14 +29,24 @@ export async function issueToken(userId: string, type: TokenType, hours: number)
   return token;
 }
 
-export async function consumeToken(token: string, type: TokenType) {
+export async function findLiveToken(token: string, type: TokenType) {
   const row = await prisma.authToken.findUnique({
     where: { tokenHash: hashToken(token) },
     include: { user: true },
   });
   if (!row || row.type !== type || row.usedAt) return null;
   if (row.expiresAt.getTime() < Date.now()) return null;
-  await prisma.authToken.update({ where: { id: row.id }, data: { usedAt: new Date() } });
+  return row;
+}
+
+export async function markTokenUsed(id: string) {
+  await prisma.authToken.update({ where: { id }, data: { usedAt: new Date() } });
+}
+
+export async function consumeToken(token: string, type: TokenType) {
+  const row = await findLiveToken(token, type);
+  if (!row) return null;
+  await markTokenUsed(row.id);
   return row.user;
 }
 

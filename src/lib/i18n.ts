@@ -1,8 +1,13 @@
 export type Lang = "fa" | "en";
 
 export const dictionary = {
-  appName: { fa: "مافیا تیم", en: "MafiaTeam" },
+  appName: { fa: "شبهای مافیا نامحدود", en: "Persian Mafia Ultimated" },
   tagline: { fa: "شب مافیا، بدون کاغذ", en: "Host, deal, and moderate live Mafia nights" },
+  privacyPolicy: { fa: "حریم خصوصی", en: "Privacy" },
+  termsOfService: { fa: "شرایط استفاده", en: "Terms" },
+  support: { fa: "پشتیبانی", en: "Support" },
+  deleteAccount: { fa: "حذف حساب", en: "Delete account" },
+  documents: { fa: "اسناد", en: "Documents" },
   login: { fa: "ورود", en: "Sign in" },
   signup: { fa: "ثبت‌نام", en: "Sign up" },
   createMafiaGroup: {
@@ -624,6 +629,10 @@ export const dictionary = {
   holdsGun: { fa: "تفنگ دارد", en: "holds a gun" },
   fired: { fa: "شلیک کرد", en: "Fired" },
   shotAtWhom: { fa: "به چه کسی شلیک کرد؟", en: "who did they shoot?" },
+  usedGun: { fa: "تفنگش را استفاده کرد", en: "used their gun" },
+  shotRealLeft: { fa: "تیر جنگی بود. این بازیکن بیرون می‌رود:", en: "Real round. This player leaves:" },
+  shotBlank: { fa: "تیر مشقی بود. کسی بیرون نمی‌رود.", en: "Blank round. Nobody leaves." },
+  undoShot: { fa: "برگرداندن شلیک", en: "Undo shot" },
   whoGoesToDefense: { fa: "چه کسانی به دفاع رفتند؟", en: "Who goes to defense?" },
   defenders: { fa: "در دفاع", en: "On defense" },
   defendersHint: {
@@ -712,6 +721,7 @@ export const dictionary = {
     fa: "وقتی کارت دیده شد از دسته بیرون می‌رود.",
     en: "Once seen, this card leaves the deck.",
   },
+  exitingPlayerRole: { fa: "نقش بازیکن خارج‌شونده", en: "Exiting player’s role" },
 
   hello: { fa: "سلام،", en: "Hi," },
   tonight: { fa: "بازی‌های پیش رو", en: "Coming up" },
@@ -829,12 +839,6 @@ export const dictionary = {
     fa: "به هر زبانی بپرس؛ جواب همان زبان سؤال است (زبان اپ مهم نیست)",
     en: "Ask in any language — the answer matches your question (app UI language doesn’t matter)",
   },
-  assistantMicFa: { fa: "فارسی", en: "Farsi" },
-  assistantMicEn: { fa: "English", en: "English" },
-  assistantMicHint: {
-    fa: "فقط برای تشخیص گفتار مرورگر است؛ زبان جواب از متن سؤال مشخص می‌شود",
-    en: "Mic language is only for browser speech recognition; answers follow your question’s language",
-  },
   assistantNoEnVoice: {
     fa: "صدای انگلیسی پیدا نشد؛ جواب را متنی نشان می‌دهم.",
     en: "No English system voice found — showing the reply as text.",
@@ -850,8 +854,8 @@ export const dictionary = {
   assistantHideTranscript: { fa: "مخفی", en: "Hide" },
   assistantTranscript: { fa: "متن مکالمه", en: "Transcript" },
   assistantNoMic: {
-    fa: "این مرورگر تشخیص گفتار ندارد. از حالت متن استفاده کن یا در کروم/سافاری باز کن.",
-    en: "This browser can’t do speech recognition. Use Text mode, or open in Chrome/Safari.",
+    fa: "شنیدن صدا روشن نیست. از حالت متن استفاده کن.",
+    en: "Speech isn’t available. Use Text mode.",
   },
   assistantNoTts: {
     fa: "پخش صدا در این مرورگر محدود است؛ جواب‌ها در متن می‌مانند.",

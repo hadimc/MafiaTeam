@@ -1,32 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Capacitor } from "@capacitor/core";
 import { useLang } from "@/lib/lang";
+import { createMicCapture, MAX_RECORD_BYTES, type MicCapture } from "@/lib/micCapture";
+import { createNativeMicCapture } from "@/lib/nativeRecorder";
+import { speechFilename } from "@/lib/speechFile";
 import type { Msg } from "@/lib/i18n";
 import { Button, EmptyState, Icon, Note, PageHeader, Segmented } from "@/components/ui";
 import { askAssistantAction, type AssistantTurn } from "@/server/actions/assistant";
-
-type SpeechRecognitionLike = {
-  lang: string;
-  continuous: boolean;
-  interimResults: boolean;
-  onresult: ((event: {
-    resultIndex: number;
-    results: ArrayLike<{ isFinal?: boolean } & ArrayLike<{ transcript: string }>>;
-  }) => void) | null;
-  onerror: ((event: { error?: string }) => void) | null;
-  onend: (() => void) | null;
-  onspeechstart: (() => void) | null;
-  onspeechend: (() => void) | null;
-  start: () => void;
-  stop: () => void;
-  abort: () => void;
-};
-
-type SpeechWindow = Window & {
-  SpeechRecognition?: new () => SpeechRecognitionLike;
-  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
-};
+import { transcribeAssistantAudio } from "@/server/actions/speech";
 
 type ChatItem = AssistantTurn & { id: string };
 type Phase = "idle" | "listening" | "thinking" | "speaking";
@@ -34,13 +17,14 @@ type Mode = "voice" | "text";
 
 /** Pause after last heard audio before we treat the turn as finished. */
 const SILENCE_COMMIT_MS = 2200;
-/** After the engine reports speech ended, still wait — mid-sentence pauses fire this early. */
-const SPEECH_END_COMMIT_MS = 1800;
 /** Don’t auto-send until the user has been talking at least this long. */
 const MIN_SPEECH_MS = 900;
 /** Let the speaker settle before opening the mic again (avoids echo + choppy TTS). */
 const POST_SPEECH_MIC_DELAY_MS = 500;
 const PRE_SPEECH_DELAY_MS = 180;
+/** Short silence used only to unlock the speaker during the tap. */
+const SILENT_WAV =
+  "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=";
 
 const SUGGESTIONS: { key: Msg; fa: string; en: string }[] = [
   { key: "assistantSuggestWin", fa: "شرایط برد هر ساید چیه؟", en: "What are the win conditions?" },
@@ -59,15 +43,6 @@ function wait(ms: number) {
   });
 }
 
-function speechSupported() {
-  const speech = window as SpeechWindow;
-  return Boolean(speech.SpeechRecognition || speech.webkitSpeechRecognition);
-}
-
-function ttsSupported() {
-  return typeof window !== "undefined" && "speechSynthesis" in window;
-}
-
 function useClientFlag(get: () => boolean) {
   return useSyncExternalStore(
     () => () => {},
@@ -76,95 +51,15 @@ function useClientFlag(get: () => boolean) {
   );
 }
 
-function pickVoice(lang: "fa" | "en") {
-  if (!ttsSupported()) return null;
-  const voices = window.speechSynthesis.getVoices();
-  if (!voices.length) return null;
-  const want = lang === "fa" ? ["fa-ir", "fa"] : ["en-us", "en-gb", "en"];
-  const scored = voices
-    .map((voice) => {
-      const code = voice.lang.toLowerCase().replace("_", "-");
-      const rank = want.findIndex((prefix) => code === prefix || code.startsWith(`${prefix}-`) || code.startsWith(prefix));
-      return { voice, rank: rank === -1 ? 99 : rank };
-    })
-    .filter((item) => item.rank < 99)
-    .sort((a, b) => a.rank - b.rank);
-  if (!scored.length) return null;
-  return (
-    scored.find((item) => /female|woman|sara|nazanin|persian|farsi|iran/i.test(item.voice.name))?.voice ||
-    scored[0]?.voice ||
-    null
-  );
+function micAvailable() {
+  return typeof navigator !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
 }
 
-/** Detect spoken/written language from script — used for STT + TTS, not only the UI toggle. */
-function detectTextLang(text: string, fallback: "fa" | "en" = "en"): "fa" | "en" {
-  const faChars = (text.match(/[\u0600-\u06FF]/g) || []).length;
-  const enChars = (text.match(/[A-Za-z]/g) || []).length;
-  if (faChars >= 2 && faChars >= enChars) return "fa";
-  if (enChars >= 2 && enChars > faChars) return "en";
-  return fallback;
+function nativeApp() {
+  return Capacitor.isNativePlatform();
 }
 
-function sttLocale(lang: "fa" | "en") {
-  return lang === "fa" ? "fa-IR" : "en-US";
-}
-
-/** Strip markdown / symbols that make browser TTS stutter or spell aloud. */
-function cleanForSpeech(text: string) {
-  return text
-    .replace(/```[\s\S]*?```/g, " ")
-    .replace(/`([^`]+)`/g, "$1")
-    .replace(/\*\*([^*]+)\*\*/g, "$1")
-    .replace(/\*([^*]+)\*/g, "$1")
-    .replace(/#{1,6}\s*/g, "")
-    .replace(/^\s*[-•*]\s+/gm, "")
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-    .replace(/[|#>_~]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function splitForSpeech(text: string) {
-  const cleaned = cleanForSpeech(text);
-  if (!cleaned) return [];
-  const parts = cleaned
-    .split(/(?<=[.!?؟…])\s+|\n+/)
-    .map((part) => part.trim())
-    .filter(Boolean);
-  const chunks: string[] = [];
-  for (const part of parts.length ? parts : [cleaned]) {
-    if (part.length <= 220) {
-      chunks.push(part);
-      continue;
-    }
-    let rest = part;
-    while (rest.length > 220) {
-      let cut = rest.lastIndexOf(" ", 220);
-      if (cut < 80) cut = 220;
-      chunks.push(rest.slice(0, cut).trim());
-      rest = rest.slice(cut).trim();
-    }
-    if (rest) chunks.push(rest);
-  }
-  return chunks;
-}
-
-function speakChunk(text: string, lang: "fa" | "en", voice: SpeechSynthesisVoice | null) {
-  return new Promise<void>((resolve) => {
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = lang === "fa" ? "fa-IR" : "en-US";
-    utterance.rate = 1;
-    utterance.pitch = 1;
-    utterance.volume = 1;
-    if (voice) utterance.voice = voice;
-    utterance.onend = () => resolve();
-    utterance.onerror = () => resolve();
-    window.speechSynthesis.speak(utterance);
-  });
-}
-
-export function AssistantView({ configured }: { configured: boolean }) {
+export function AssistantView({ configured, speech }: { configured: boolean; speech: boolean }) {
   const { t } = useLang();
   const [mode, setMode] = useState<Mode>("voice");
   const [phase, setPhase] = useState<Phase>("idle");
@@ -175,30 +70,21 @@ export function AssistantView({ configured }: { configured: boolean }) {
   const [ttsNote, setTtsNote] = useState<string | null>(null);
   const [showTranscript, setShowTranscript] = useState(false);
   const [sessionOn, setSessionOn] = useState(false);
-  // Mic STT locale only — never seeded from app UI FA/EN.
-  const [micLang, setMicLang] = useState<"fa" | "en">("en");
   const bottomRef = useRef<HTMLDivElement>(null);
-  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const captureRef = useRef<MicCapture | null>(null);
+  const audioRef = useRef<AudioContext | null>(null);
+  const sourceRef = useRef<AudioBufferSourceNode | null>(null);
+  const playerRef = useRef<HTMLAudioElement | null>(null);
   const itemsRef = useRef(items);
   const phaseRef = useRef(phase);
   const sessionRef = useRef(sessionOn);
   const modeRef = useRef(mode);
   const askLock = useRef(false);
-  const shouldSendOnEnd = useRef(false);
-  const finalTranscript = useRef("");
-  const interimTranscript = useRef("");
-  const silenceTimer = useRef<number | null>(null);
+  const busyRef = useRef(false);
   const speakGen = useRef(0);
-  const speechStartedAt = useRef(0);
-  const lastHeardAt = useRef(0);
-  const sttLangRef = useRef<"fa" | "en">("en");
-  const switchingStt = useRef(false);
-  const sttOk = useClientFlag(speechSupported);
-  const ttsOk = useClientFlag(ttsSupported);
-
-  useEffect(() => {
-    sttLangRef.current = micLang;
-  }, [micLang]);
+  const primeGen = useRef(0);
+  const micOk = useClientFlag(micAvailable);
+  const native = useClientFlag(nativeApp);
 
   useEffect(() => {
     itemsRef.current = items;
@@ -213,13 +99,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
     modeRef.current = mode;
   }, [mode]);
 
-  useEffect(() => {
-    if (!ttsOk) return;
-    const warm = () => window.speechSynthesis.getVoices();
-    warm();
-    window.speechSynthesis.addEventListener("voiceschanged", warm);
-    return () => window.speechSynthesis.removeEventListener("voiceschanged", warm);
-  }, [ttsOk]);
+  const voiceReady = speech && (micOk || native);
 
   useEffect(() => {
     if (showTranscript || mode === "text") {
@@ -229,66 +109,62 @@ export function AssistantView({ configured }: { configured: boolean }) {
 
   useEffect(() => {
     return () => {
-      if (silenceTimer.current) window.clearTimeout(silenceTimer.current);
-      recognitionRef.current?.abort();
+      captureRef.current?.abort();
       speakGen.current += 1;
-      if (ttsSupported()) window.speechSynthesis.cancel();
+      try {
+        sourceRef.current?.stop();
+      } catch {
+        // already stopped
+      }
+      playerRef.current?.pause();
     };
   }, []);
 
-  function clearSilenceTimer() {
-    if (silenceTimer.current) {
-      window.clearTimeout(silenceTimer.current);
-      silenceTimer.current = null;
+  function audioContext() {
+    if (!audioRef.current) audioRef.current = new AudioContext();
+    return audioRef.current;
+  }
+
+  function player() {
+    if (!playerRef.current) {
+      const audio = new Audio();
+      audio.setAttribute("playsinline", "true");
+      audio.preload = "auto";
+      audio.style.display = "none";
+      document.body.appendChild(audio);
+      playerRef.current = audio;
     }
+    return playerRef.current;
   }
 
-  function capturedSpeech() {
-    return (finalTranscript.current || interimTranscript.current).trim();
-  }
-
-  function armSilenceCommit(delayMs: number) {
-    clearSilenceTimer();
-    if (!capturedSpeech()) return;
-    silenceTimer.current = window.setTimeout(() => {
-      silenceTimer.current = null;
-      if (phaseRef.current !== "listening") return;
-      if (!capturedSpeech()) return;
-      const now = Date.now();
-      const sinceLast = now - lastHeardAt.current;
-      const spokenFor = speechStartedAt.current ? now - speechStartedAt.current : 0;
-      // Require a longer quiet gap, especially while the question is still short.
-      const needed = spokenFor < MIN_SPEECH_MS ? SILENCE_COMMIT_MS + 500 : SILENCE_COMMIT_MS;
-      if (sinceLast < needed - 40) {
-        armSilenceCommit(Math.max(200, needed - sinceLast));
-        return;
-      }
-      shouldSendOnEnd.current = true;
-      recognitionRef.current?.stop();
-    }, delayMs);
+  function releaseMic() {
+    captureRef.current?.abort();
+    captureRef.current = null;
   }
 
   function stopSpeech() {
     speakGen.current += 1;
-    if (ttsSupported()) {
-      window.speechSynthesis.cancel();
+    const source = sourceRef.current;
+    sourceRef.current = null;
+    if (source) {
+      try {
+        source.stop();
+      } catch {
+        // already stopped
+      }
     }
+    const audio = playerRef.current;
+    if (audio && !audio.paused) audio.pause();
   }
 
-  function stopListening(opts?: { keepCaption?: boolean }) {
-    clearSilenceTimer();
-    shouldSendOnEnd.current = false;
-    recognitionRef.current?.abort();
-    recognitionRef.current = null;
-    if (!opts?.keepCaption) setLiveCaption("");
+  function stopListening() {
+    releaseMic();
     if (phaseRef.current === "listening") setPhase("idle");
   }
 
   function endSession() {
     sessionRef.current = false;
     setSessionOn(false);
-    shouldSendOnEnd.current = false;
-    clearSilenceTimer();
     stopListening();
     stopSpeech();
     setPhase("idle");
@@ -306,73 +182,102 @@ export function AssistantView({ configured }: { configured: boolean }) {
 
   async function speakReply(text: string) {
     const gen = ++speakGen.current;
-    recognitionRef.current?.abort();
-    recognitionRef.current = null;
-    clearSilenceTimer();
-
-    if (!ttsOk || modeRef.current !== "voice") {
-      setPhase("idle");
-      void resumeListeningSoon(gen);
-      return;
-    }
-
-    // Speak in the reply’s language (never the app UI FA/EN toggle).
-    const speakLang = detectTextLang(text, sttLangRef.current);
-    const voice = pickVoice(speakLang);
-    if (speakLang === "fa" && !voice) {
-      setTtsNote(t("assistantNoFaVoice"));
-      setShowTranscript(true);
-      setPhase("idle");
-      void resumeListeningSoon(gen);
-      return;
-    }
-    if (speakLang === "en" && !voice) {
-      setTtsNote(t("assistantNoEnVoice"));
-      setShowTranscript(true);
+    releaseMic();
+    if (!speech || modeRef.current !== "voice") {
       setPhase("idle");
       void resumeListeningSoon(gen);
       return;
     }
 
     setTtsNote(null);
-    if (ttsSupported()) window.speechSynthesis.cancel();
     await wait(PRE_SPEECH_DELAY_MS);
     if (gen !== speakGen.current) return;
 
-    const chunks = splitForSpeech(text);
-    if (!chunks.length) {
-      setPhase("idle");
-      void resumeListeningSoon(gen);
-      return;
-    }
-
-    setPhase("speaking");
-    for (const chunk of chunks) {
+    try {
+      const response = await fetch("/api/assistant/speak", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text }),
+      });
+      if (!response.ok || gen !== speakGen.current) {
+        setShowTranscript(true);
+        setTtsNote(t("assistantNoTts"));
+        setPhase("idle");
+        void resumeListeningSoon(gen);
+        return;
+      }
+      const bytes = await response.arrayBuffer();
       if (gen !== speakGen.current) return;
-      const chunkLang = detectTextLang(chunk, speakLang);
-      await speakChunk(chunk, chunkLang, pickVoice(chunkLang) || voice);
-      await wait(80);
+      try {
+        await playThroughSpeaker(bytes, gen);
+      } catch {
+        if (gen !== speakGen.current) return;
+        await playThroughContext(bytes, gen);
+      }
+    } catch {
+      if (gen !== speakGen.current) return;
+      setShowTranscript(true);
+      setTtsNote(t("assistantNoTts"));
     }
 
     if (gen !== speakGen.current) return;
+    sourceRef.current = null;
     setPhase("idle");
     void resumeListeningSoon(gen);
+  }
+
+  function playThroughSpeaker(bytes: ArrayBuffer, gen: number) {
+    primeGen.current += 1;
+    const audio = player();
+    const url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+    return new Promise<void>((resolve, reject) => {
+      let settled = false;
+      const finish = (failed?: unknown) => {
+        if (settled) return;
+        settled = true;
+        audio.onended = null;
+        audio.onpause = null;
+        audio.onerror = null;
+        URL.revokeObjectURL(url);
+        if (failed) reject(failed);
+        else resolve();
+      };
+      audio.onended = () => finish();
+      audio.onpause = () => {
+        if (gen !== speakGen.current) finish();
+      };
+      audio.onerror = () => finish(new Error("audio"));
+      audio.src = url;
+      setPhase("speaking");
+      void audio.play().catch((error) => finish(error));
+    });
+  }
+
+  async function playThroughContext(bytes: ArrayBuffer, gen: number) {
+    const ctx = audioContext();
+    await ctx.resume();
+    const buffer = await ctx.decodeAudioData(bytes.slice(0));
+    if (gen !== speakGen.current) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.connect(ctx.destination);
+    sourceRef.current = source;
+    setPhase("speaking");
+    await new Promise<void>((resolve) => {
+      source.onended = () => resolve();
+      source.start();
+    });
   }
 
   async function ask(message: string, opts: { speak: boolean }) {
     const cleaned = message.trim();
     if (!cleaned || !configured || askLock.current) return;
     askLock.current = true;
-    clearSilenceTimer();
-    shouldSendOnEnd.current = false;
-    recognitionRef.current?.abort();
-    recognitionRef.current = null;
+    releaseMic();
     stopSpeech();
     setError(null);
     setDraft("");
     setLiveCaption("");
-    finalTranscript.current = "";
-    interimTranscript.current = "";
 
     const history = itemsRef.current.map(({ role, content }) => ({ role, content }));
     setItems((prev) => [...prev, { id: uid(), role: "user", content: cleaned }]);
@@ -390,8 +295,6 @@ export function AssistantView({ configured }: { configured: boolean }) {
         setPhase("idle");
         return;
       }
-      sttLangRef.current = result.lang;
-      setMicLang(result.lang);
       setItems((prev) => [...prev, { id: uid(), role: "assistant", content: result.reply }]);
       if (opts.speak) await speakReply(result.reply);
       else setPhase("idle");
@@ -403,129 +306,107 @@ export function AssistantView({ configured }: { configured: boolean }) {
     }
   }
 
-  function startListening(opts?: { preserve?: boolean; lang?: "fa" | "en" }) {
-    if (!configured || !sttOk || askLock.current) return;
+  async function finishUtterance(blob: Blob) {
+    if (busyRef.current || askLock.current) return;
+    busyRef.current = true;
+    setPhase("thinking");
+    setLiveCaption("");
+    setError(null);
+    if (blob.size > MAX_RECORD_BYTES) {
+      setError(t("assistantTooLong"));
+      listenAgain();
+      return;
+    }
+    const form = new FormData();
+    form.set("audio", new File([blob], speechFilename(blob.type), { type: blob.type || "audio/webm" }));
+    try {
+      const heard = await transcribeAssistantAudio(form);
+      if (!sessionRef.current || modeRef.current !== "voice") return;
+      if (!heard.ok || !heard.text.trim()) {
+        if (!heard.ok && heard.error !== "empty") {
+          setError(heard.error === "tooLong" ? t("assistantTooLong") : t("assistantVoiceError"));
+          phaseRef.current = "idle";
+          setPhase("idle");
+          busyRef.current = false;
+          return;
+        }
+        listenAgain();
+        return;
+      }
+      setLiveCaption(heard.text);
+      await ask(heard.text, { speak: true });
+    } catch {
+      phaseRef.current = "idle";
+      setError(blob.size > MAX_RECORD_BYTES ? t("assistantTooLong") : t("assistantVoiceError"));
+      setPhase("idle");
+    } finally {
+      busyRef.current = false;
+    }
+  }
+
+  function listenAgain() {
+    phaseRef.current = "idle";
+    setPhase("idle");
+    busyRef.current = false;
+    if (sessionRef.current && modeRef.current === "voice") startListening();
+  }
+
+  function startListening() {
+    const onPhone = Capacitor.isNativePlatform();
+    if (!configured || !speech || (!onPhone && !micOk) || askLock.current || busyRef.current) return;
     if (phaseRef.current === "thinking" || phaseRef.current === "speaking") return;
-    const speech = window as SpeechWindow;
-    const Ctor = speech.SpeechRecognition || speech.webkitSpeechRecognition;
-    if (!Ctor) return;
 
     stopSpeech();
-    clearSilenceTimer();
-    recognitionRef.current?.abort();
-    if (!opts?.preserve) {
-      finalTranscript.current = "";
-      interimTranscript.current = "";
-      speechStartedAt.current = 0;
-      lastHeardAt.current = 0;
-      setLiveCaption("");
-      // Keep the last mic language across turns; UI/mic control seeds a new session.
-      if (!sessionRef.current) sttLangRef.current = opts?.lang || micLang;
-      else if (opts?.lang) sttLangRef.current = opts.lang;
-    } else if (opts.lang) {
-      sttLangRef.current = opts.lang;
-    }
-    shouldSendOnEnd.current = true;
-    switchingStt.current = false;
-
-    const recognition = new Ctor();
-    recognition.lang = sttLocale(sttLangRef.current);
-    recognition.continuous = true;
-    recognition.interimResults = true;
-
-    recognition.onspeechstart = () => {
-      clearSilenceTimer();
-      if (!speechStartedAt.current) speechStartedAt.current = Date.now();
-      lastHeardAt.current = Date.now();
+    releaseMic();
+    setLiveCaption("");
+    const onSilence = (blob: Blob) => {
+      captureRef.current = null;
+      void finishUtterance(blob);
     };
-
-    recognition.onspeechend = () => {
-      armSilenceCommit(SPEECH_END_COMMIT_MS);
-    };
-
-    recognition.onresult = (event) => {
-      let interim = "";
-      let finals = finalTranscript.current;
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const piece = event.results[i];
-        const text = piece?.[0]?.transcript ?? "";
-        if (piece?.isFinal) finals = `${finals} ${text}`.trim();
-        else interim = `${interim} ${text}`.trim();
-      }
-      finalTranscript.current = finals;
-      interimTranscript.current = interim;
-      lastHeardAt.current = Date.now();
-      if (!speechStartedAt.current) speechStartedAt.current = Date.now();
-      const caption = [finals, interim].filter(Boolean).join(" ").trim();
-      setLiveCaption(caption);
-
-      // Browser STT is single-locale — switch fa↔en when script clearly disagrees.
-      const heardLang = detectTextLang(caption, sttLangRef.current);
-      if (heardLang !== sttLangRef.current && caption.replace(/\s/g, "").length >= 3) {
-        switchingStt.current = true;
-        shouldSendOnEnd.current = false;
-        clearSilenceTimer();
-        setMicLang(heardLang);
-        recognition.stop();
-        window.setTimeout(() => {
-          if (!sessionRef.current || askLock.current) return;
-          startListening({ preserve: true, lang: heardLang });
-        }, 60);
-        return;
-      }
-
-      if (capturedSpeech()) armSilenceCommit(SILENCE_COMMIT_MS);
-    };
-
-    recognition.onerror = (event) => {
-      if (event.error === "aborted" || event.error === "no-speech") return;
-      if (switchingStt.current) return;
-      clearSilenceTimer();
-      setError(t("assistantVoiceError"));
-      setPhase("idle");
-    };
-
-    recognition.onend = () => {
-      recognitionRef.current = null;
-      clearSilenceTimer();
-      if (switchingStt.current) {
-        switchingStt.current = false;
-        return;
-      }
-      const pending = shouldSendOnEnd.current;
-      shouldSendOnEnd.current = false;
-      if (!pending) {
-        if (phaseRef.current === "listening") setPhase("idle");
-        return;
-      }
-      const message = capturedSpeech();
-      interimTranscript.current = "";
-      setLiveCaption("");
-      if (message) void ask(message, { speak: modeRef.current === "voice" });
-      else if (sessionRef.current && modeRef.current === "voice") {
-        setPhase("idle");
-        window.setTimeout(() => {
-          if (sessionRef.current && modeRef.current === "voice" && !askLock.current) startListening();
-        }, 280);
-      } else {
-        setPhase("idle");
-      }
-    };
-
-    recognitionRef.current = recognition;
-    try {
-      recognition.start();
+    const capture = onPhone
+      ? createNativeMicCapture({
+          silenceMs: SILENCE_COMMIT_MS,
+          minSpeechMs: MIN_SPEECH_MS,
+          onSilence,
+        })
+      : createMicCapture({
+          context: audioContext(),
+          silenceMs: SILENCE_COMMIT_MS,
+          minSpeechMs: MIN_SPEECH_MS,
+          onSilence,
+        });
+    if (!onPhone) void audioContext().resume();
+    captureRef.current = capture;
+    void capture.start().then(() => {
+      if (captureRef.current !== capture) return;
       setPhase("listening");
       setSessionOn(true);
       sessionRef.current = true;
-    } catch {
+    }).catch(() => {
+      if (captureRef.current === capture) captureRef.current = null;
       setPhase("idle");
       setError(t("assistantVoiceError"));
-    }
+    });
+  }
+
+  function unlockAudio() {
+    const ctx = audioContext();
+    void ctx.resume();
+    const audio = player();
+    if (audio.src && audio.src !== SILENT_WAV) return;
+    const gen = ++primeGen.current;
+    audio.src = SILENT_WAV;
+    void audio.play().then(() => {
+      if (primeGen.current !== gen) return;
+      audio.pause();
+    }).catch(() => {
+      // The later reply still tries the speaker, then the audio context.
+    });
   }
 
   function onOrbTap() {
     if (!configured) return;
+    unlockAudio();
     if (phase === "thinking") return;
     if (phase === "speaking") {
       stopSpeech();
@@ -534,10 +415,12 @@ export function AssistantView({ configured }: { configured: boolean }) {
       return;
     }
     if (phase === "listening") {
-      // Manual early send still works.
-      clearSilenceTimer();
-      shouldSendOnEnd.current = true;
-      recognitionRef.current?.stop();
+      const capture = captureRef.current;
+      captureRef.current = null;
+      void capture?.stop().then((blob) => {
+        if (blob) void finishUtterance(blob);
+        else setPhase("idle");
+      });
       return;
     }
     startListening();
@@ -603,27 +486,12 @@ export function AssistantView({ configured }: { configured: boolean }) {
                   <p className="text-sm font-semibold text-muted">{t("assistantVoiceTitle")}</p>
                   <p className="mt-1 text-[15px] text-muted/90">{t("assistantVoiceHint")}</p>
                 </div>
-                <Segmented
-                  value={micLang}
-                  onChange={(next) => {
-                    setMicLang(next);
-                    sttLangRef.current = next;
-                    if (phaseRef.current === "listening") {
-                      startListening({ preserve: true, lang: next });
-                    }
-                  }}
-                  options={[
-                    { value: "en", label: t("assistantMicEn") },
-                    { value: "fa", label: t("assistantMicFa") },
-                  ]}
-                />
-                <p className="text-xs text-muted">{t("assistantMicHint")}</p>
               </div>
 
               <button
                 type="button"
                 onClick={onOrbTap}
-                disabled={phase === "thinking" || (!sttOk && phase === "idle")}
+                disabled={phase === "thinking" || (!voiceReady && phase === "idle")}
                 aria-label={phaseLabel}
                 className="relative z-[1] flex h-44 w-44 items-center justify-center rounded-full outline-none transition active:scale-[0.98] disabled:opacity-50"
               >
@@ -662,7 +530,7 @@ export function AssistantView({ configured }: { configured: boolean }) {
                 {liveCaption ? (
                   <p className="rounded-2xl bg-bg/70 px-3 py-2 text-[15px] leading-6 text-ink backdrop-blur-sm">{liveCaption}</p>
                 ) : phase === "idle" && !sessionOn ? (
-                  <p className="text-sm text-muted">{sttOk ? t("assistantHelloBody") : t("assistantNoMic")}</p>
+                  <p className="text-sm text-muted">{voiceReady ? t("assistantHelloBody") : t("assistantNoMic")}</p>
                 ) : null}
                 {phase === "thinking" ? (
                   <p className="inline-flex items-center gap-2 text-sm text-muted">
@@ -678,11 +546,10 @@ export function AssistantView({ configured }: { configured: boolean }) {
                     {t("assistantEndVoice")}
                   </Button>
                 ) : (
-                  <Button type="button" className="!w-auto px-5" onClick={onOrbTap} disabled={!sttOk}>
+                  <Button type="button" className="!w-auto px-5" onClick={onOrbTap} disabled={!voiceReady}>
                     {t("assistantStartVoice")}
                   </Button>
                 )}
-                {!ttsOk ? <p className="basis-full text-center text-xs text-muted">{t("assistantNoTts")}</p> : null}
                 {ttsNote ? <p className="basis-full text-center text-xs text-muted">{ttsNote}</p> : null}
               </div>
 
@@ -693,10 +560,9 @@ export function AssistantView({ configured }: { configured: boolean }) {
                       key={`${item.key}-en`}
                       type="button"
                       onClick={() => {
+                        unlockAudio();
                         setSessionOn(true);
                         sessionRef.current = true;
-                        sttLangRef.current = "en";
-                        setMicLang("en");
                         void ask(item.en, { speak: true });
                       }}
                       className="rounded-full border border-line bg-bg/70 px-3.5 py-2 text-sm font-semibold backdrop-blur-sm"
@@ -709,10 +575,9 @@ export function AssistantView({ configured }: { configured: boolean }) {
                       key={`${item.key}-fa`}
                       type="button"
                       onClick={() => {
+                        unlockAudio();
                         setSessionOn(true);
                         sessionRef.current = true;
-                        sttLangRef.current = "fa";
-                        setMicLang("fa");
                         void ask(item.fa, { speak: true });
                       }}
                       className="rounded-full border border-line bg-bg/70 px-3.5 py-2 text-sm font-semibold backdrop-blur-sm"

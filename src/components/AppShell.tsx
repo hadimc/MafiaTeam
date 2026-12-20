@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useRef } from "react";
 import { useLang } from "@/lib/lang";
 import { LangToggle } from "@/components/LangToggle";
 import { Icon, type IconName } from "@/components/ui";
@@ -20,6 +21,19 @@ export function AppShell({
 }) {
   const { t } = useLang();
   const path = usePathname();
+  const topRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const bar = topRef.current;
+    if (!bar) return;
+    const publish = () => {
+      document.documentElement.style.setProperty("--app-top-height", `${bar.offsetHeight}px`);
+    };
+    publish();
+    const observer = new ResizeObserver(publish);
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
   const fullScreen = path.startsWith("/games/");
   const authPath =
     path === "/login" ||
@@ -54,16 +68,19 @@ export function AppShell({
     <div className="min-h-dvh">
       <div className="mx-auto flex min-h-dvh max-w-md flex-col">
         <div
-          className={`flex shrink-0 items-center justify-end gap-2 px-4 pt-2 ${fullScreen ? "safe-top border-b border-line bg-bg" : ""}`}
+          ref={topRef}
+          className={`safe-top sticky top-0 z-40 flex shrink-0 items-center gap-3 bg-bg px-4 ${
+            showGroupBar ? "border-b border-line pb-2" : "justify-end pb-2"
+          } ${fullScreen ? "border-b border-line pb-2" : ""}`}
         >
+          {showGroupBar ? <div className="min-w-0 flex-1">{groupBar}</div> : null}
           <LangToggle />
         </div>
         <main
-          className={`flex flex-1 flex-col ${fullScreen ? "" : "px-4 pt-1"} ${
+          className={`flex flex-1 flex-col ${fullScreen ? "" : "px-4 pt-3"} ${
             showTabs ? "pb-28" : fullScreen ? "" : "pb-8"
           }`}
         >
-          {showGroupBar ? groupBar : null}
           {children}
         </main>
       </div>
