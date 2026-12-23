@@ -37,7 +37,7 @@ export function RoleReveal({
   const [shown, setShown] = useState(false);
   const [seen, setSeen] = useState(false);
   const catalog = CATALOG_BY_KEY[roleKey];
-  const about = fa ? catalog?.description || description : catalog?.descriptionEn || descriptionEn;
+  const about = fa ? description || catalog?.description || "" : descriptionEn || description || catalog?.descriptionEn || "";
 
   function toggle() {
     if (!shown && !seen) {

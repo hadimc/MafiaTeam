@@ -37,6 +37,7 @@ import {
   stageFromGame,
   type BeautifulMindKind,
 } from "@/lib/stages";
+import { withTableRoleCopy } from "@/lib/roleCard";
 import { zodiacRulesFromSnapshot, zodiacShootsOnNight } from "@/lib/zodiac";
 import { AI_JUDGE_CLEARED, scheduleAiJudge } from "@/server/aiJudge";
 
@@ -88,16 +89,19 @@ export async function dealRolesAction(eventId: string) {
       if (b.seatNumber != null) return 1;
       return a.registeredAt.getTime() - b.registeredAt.getTime();
     });
-  const roles: RoleDef[] = event.scenario.roles.map((role) => ({
-    key: role.key,
-    name: role.name,
-    nameEn: role.nameEn,
-    faction: role.faction as Faction,
-    description: role.description,
-    descriptionEn: role.descriptionEn,
-    quantity: role.quantity,
-    nightOrder: role.nightOrder,
-  }));
+  const roles: RoleDef[] = withTableRoleCopy(
+    event.scenario.roles.map((role) => ({
+      key: role.key,
+      name: role.name,
+      nameEn: role.nameEn,
+      faction: role.faction as Faction,
+      description: role.description,
+      descriptionEn: role.descriptionEn,
+      quantity: role.quantity,
+      nightOrder: role.nightOrder,
+    })),
+    event.scenario.configuration,
+  );
   const poolCount = roles.reduce((sum, role) => sum + role.quantity, 0);
   if (playerRegs.length !== poolCount) {
     return { error: "count", expected: poolCount, actual: playerRegs.length };
@@ -108,7 +112,7 @@ export async function dealRolesAction(eventId: string) {
     playerRegs.map((r) => r.userId),
     roles,
   );
-  const snapshot = snapshotFromScenario(event.scenario);
+  const snapshot = snapshotFromScenario({ ...event.scenario, roles });
 
   const game = await prisma.$transaction(async (tx) => {
     await tx.game.deleteMany({ where: { eventId: event.id } });

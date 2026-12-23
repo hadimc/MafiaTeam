@@ -23,7 +23,8 @@ import { displayScenarioName } from "@/lib/briefing";
 import type { SessionUser } from "@/lib/auth";
 import { DEALABLE_ROLES, maxQuantity, playerCount, scenariosMatchingPlayerCount } from "@/lib/catalog";
 import { parseConfig } from "@/engine";
-import { zodiacRulesFromConfig, type ZodiacRules } from "@/lib/zodiac";
+import { zodiacRulesFromConfig, zodiacRulesFromSnapshot, type ZodiacRules } from "@/lib/zodiac";
+import { roleCardCopy } from "@/lib/roleCard";
 import { ZodiacRulesFields } from "@/components/ZodiacRulesFields";
 import { MAX_NARRATORS, splitRoster } from "@/lib/roster";
 import { useLivePull } from "@/lib/live";
@@ -80,6 +81,7 @@ type EventPayload = {
     winningFaction: string | null;
     startedAt: string | null;
     finishedAt: string | null;
+    scenarioSnapshot?: string;
     players: {
       id: string;
       userId: string;
@@ -598,8 +600,22 @@ export function EventView({
           roleName={mine.roleName}
           roleNameEn={mine.roleNameEn}
           faction={mine.faction as "citizen" | "mafia" | "independent"}
-          description={mine.roleDescription}
-          descriptionEn={mine.roleDescriptionEn}
+          description={roleCardCopy(
+            mine.roleKey,
+            { description: mine.roleDescription, descriptionEn: mine.roleDescriptionEn },
+            game?.scenarioSnapshot
+              ? zodiacRulesFromSnapshot(game.scenarioSnapshot)
+              : zodiacRulesFromConfig(parseConfig(event.scenario?.configuration || "{}")),
+            "fa",
+          )}
+          descriptionEn={roleCardCopy(
+            mine.roleKey,
+            { description: mine.roleDescription, descriptionEn: mine.roleDescriptionEn },
+            game?.scenarioSnapshot
+              ? zodiacRulesFromSnapshot(game.scenarioSnapshot)
+              : zodiacRulesFromConfig(parseConfig(event.scenario?.configuration || "{}")),
+            "en",
+          )}
           backHref={`/events/${event.slug}`}
           onClose={() => setCardOpen(false)}
         />

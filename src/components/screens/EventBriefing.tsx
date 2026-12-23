@@ -6,6 +6,7 @@ import { useLang } from "@/lib/lang";
 import { CopyLinkIcon } from "@/components/CopyLink";
 import { EXIT_CARDS, HOUSE_RULES } from "@/lib/catalog";
 import { displayScenarioName, lockInBriefingRoles, briefingPlayerCount } from "@/lib/briefing";
+import { withTableRoleCopy } from "@/lib/roleCard";
 import { asFaction } from "@/lib/stats";
 
 const FACTIONS = ["citizen", "mafia", "independent"] as const;
@@ -50,6 +51,7 @@ export function EventBriefing({
       description: string;
       descriptionEn: string;
       supportedPlayerCount: number;
+      configuration?: string;
       roles: RoleRow[];
       exitCards: ExitRow[];
     };
@@ -59,7 +61,10 @@ export function EventBriefing({
   const { t, n, pick, lang } = useLang();
   const [tab, setTab] = useState<"roles" | "rules" | "cards">("roles");
   const scenario = event.scenario;
-  const roles = lockInBriefingRoles(scenario.roles, event.scenarioSnapshot);
+  const roles = withTableRoleCopy(
+    lockInBriefingRoles(scenario.roles, event.scenarioSnapshot),
+    event.scenarioSnapshot || scenario.configuration || null,
+  );
   const playerCount = briefingPlayerCount(roles);
   const grouped = FACTIONS.map((faction) => ({
     faction,
