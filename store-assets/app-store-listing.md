@@ -1,4 +1,4 @@
-# Persian Mafia Ultimated — App Store listing
+# Persian Mafia Unlimited — App Store listing
 
 Paste these into App Store Connect → iOS App Version 1.0. Do not tap **Add for Review** until a reviewer login exists on the live server and the privacy and support pages are deployed.
 
@@ -15,7 +15,7 @@ Host a live Mafia night from your phone. Deal roles, run the table, and ask the 
 
 ## Description
 
-Persian Mafia Ultimated is the phone companion for a live Mafia night. Players sit at the same table. The app keeps the paperwork off the paper: the guest list, the deal, the votes, and the result.
+Persian Mafia Unlimited is the phone companion for a live Mafia night. Players sit at the same table. The app keeps the paperwork off the paper: the guest list, the deal, the votes, and the result.
 
 It is the social-deduction party game (Mafia / Werewolf), played in person. It is not a single-player video game and it is not about real crime.
 

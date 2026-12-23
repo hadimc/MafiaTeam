@@ -18,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
   const store = await cookies();
   const fa = readLangCookie(store.get(LANG_COOKIE)?.value) === "fa";
   return {
-    title: fa ? "شبهای مافیا نامحدود" : "Persian Mafia Ultimated",
+    title: fa ? "شبهای مافیا نامحدود" : "Persian Mafia Unlimited",
     description: "Organize, deal, and moderate in-person Mafia nights",
   };
 }

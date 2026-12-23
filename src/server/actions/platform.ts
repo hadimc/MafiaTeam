@@ -221,8 +221,8 @@ export async function platformCreateUserAction(formData: FormData): Promise<Link
   const url = inviteUrl(token);
   const mail = await sendMail({
     to: email,
-    subject: "Persian Mafia Ultimated invitation",
-    text: `You were invited to Persian Mafia Ultimated.\nSet your password:\n${url}\nThis link expires in 7 days.`,
+    subject: "Persian Mafia Unlimited invitation",
+    text: `You were invited to Persian Mafia Unlimited.\nSet your password:\n${url}\nThis link expires in 7 days.`,
   });
   revalidatePlatformUsers();
   return { url, delivered: mail.delivered, skipped: mail.delivered ? undefined : mail.skipped };
