@@ -4,7 +4,7 @@ import { errorPageHtml } from "./errorPage.mjs";
 
 test("retry navigates to the baked server URL", () => {
   const html = errorPageHtml("http://localhost:3000");
-  assert.match(html, /Can’t reach Persian Mafia Ultimated/);
+  assert.match(html, /Can’t reach Persian Mafia Unlimited/);
   assert.match(html, /window\.location\.assign\("http:\/\/localhost:3000"\)/);
 });
 

@@ -1,7 +1,7 @@
 export type Lang = "fa" | "en";
 
 export const dictionary = {
-  appName: { fa: "شبهای مافیا نامحدود", en: "Persian Mafia Ultimated" },
+  appName: { fa: "شبهای مافیا نامحدود", en: "Persian Mafia Unlimited" },
   tagline: { fa: "شب مافیا، بدون کاغذ", en: "Host, deal, and moderate live Mafia nights" },
   privacyPolicy: { fa: "حریم خصوصی", en: "Privacy" },
   termsOfService: { fa: "شرایط استفاده", en: "Terms" },

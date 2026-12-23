@@ -8,7 +8,7 @@ export function errorPageHtml(serverUrl) {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Persian Mafia Ultimated</title>
+  <title>Persian Mafia Unlimited</title>
   <style>
     body { font-family: -apple-system, sans-serif; background: #0e1420; color: #f4f1ea; margin: 0; min-height: 100vh; display: grid; place-items: center; }
     main { text-align: center; padding: 24px; max-width: 22rem; }
@@ -17,7 +17,7 @@ export function errorPageHtml(serverUrl) {
 </head>
 <body>
   <main>
-    <h1>Can’t reach Persian Mafia Ultimated</h1>
+    <h1>Can’t reach Persian Mafia Unlimited</h1>
     <p lang="fa">شبهای مافیا نامحدود در دسترس نیست</p>
     <p>The app couldn’t load the server.</p>
     <button type="button" id="retry">Retry</button>
@@ -35,8 +35,8 @@ export function errorPageHtml(serverUrl) {
 export function indexPageHtml() {
   return `<!DOCTYPE html>
 <html lang="en">
-<head><meta charset="utf-8" /><title>Persian Mafia Ultimated</title></head>
-<body><p>Persian Mafia Ultimated</p><p lang="fa">شبهای مافیا نامحدود</p></body>
+<head><meta charset="utf-8" /><title>Persian Mafia Unlimited</title></head>
+<body><p>Persian Mafia Unlimited</p><p lang="fa">شبهای مافیا نامحدود</p></body>
 </html>
 `;
 }

@@ -26,6 +26,7 @@ export default async function EventBriefingPage({ params }: { params: Promise<{ 
             description: event.scenario.description,
             descriptionEn: event.scenario.descriptionEn,
             supportedPlayerCount: event.scenario.supportedPlayerCount,
+            configuration: event.scenario.configuration,
             roles: event.scenario.roles,
             exitCards: event.scenario.exitCards,
           },

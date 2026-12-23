@@ -72,8 +72,8 @@ export async function inviteUserAction(formData: FormData): Promise<LinkResult> 
   const url = inviteUrl(token);
   const mail = await sendMail({
     to: email,
-    subject: "Persian Mafia Ultimated invitation",
-    text: `You were invited to Persian Mafia Ultimated.\nSet your password:\n${url}\nThis link expires in 7 days.`,
+    subject: "Persian Mafia Unlimited invitation",
+    text: `You were invited to Persian Mafia Unlimited.\nSet your password:\n${url}\nThis link expires in 7 days.`,
   });
   revalidatePath("/admin/users");
   return { url, delivered: mail.delivered, skipped: mail.delivered ? undefined : mail.skipped };
@@ -161,8 +161,8 @@ export async function resendInviteAction(userId: string): Promise<LinkResult> {
   const url = inviteUrl(token);
   const mail = await sendMail({
     to: user.email,
-    subject: "Persian Mafia Ultimated invitation",
-    text: `You were invited to Persian Mafia Ultimated.\nSet your password:\n${url}\nThis link expires in 7 days.`,
+    subject: "Persian Mafia Unlimited invitation",
+    text: `You were invited to Persian Mafia Unlimited.\nSet your password:\n${url}\nThis link expires in 7 days.`,
   });
   return { url, delivered: mail.delivered, skipped: mail.delivered ? undefined : mail.skipped };
 }

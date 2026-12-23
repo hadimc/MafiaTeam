@@ -4,7 +4,7 @@ import { cookies } from "next/headers";
 import { LANG_COOKIE, readLangCookie } from "@/lib/i18n";
 
 export const metadata: Metadata = {
-  title: "Terms · Persian Mafia Ultimated",
+  title: "Terms · Persian Mafia Unlimited",
 };
 
 export default async function TermsPage() {
@@ -18,14 +18,14 @@ export default async function TermsPage() {
         <p className="mt-2 text-muted">
           {fa
             ? "شبهای مافیا نامحدود · Codaze Incorporated · ۱۷ دسامبر ۲۰۲۶"
-            : "Persian Mafia Ultimated · Codaze Incorporated · December 17, 2026"}
+            : "Persian Mafia Unlimited · Codaze Incorporated · December 17, 2026"}
         </p>
       </header>
 
       <p>
         {fa
           ? "شبهای مافیا نامحدود همراه یک باشگاه برای شب‌های بازی مافیا (بازی اجتماعی دور میز) است و Codaze Incorporated آن را منتشر می‌کند. بازی ویدئویی تک‌نفره نیست."
-          : "Persian Mafia Ultimated is a companion for an in-person Mafia party night, published by Codaze Incorporated. It is not a single-player video game."}
+          : "Persian Mafia Unlimited is a companion for an in-person Mafia party night, published by Codaze Incorporated. It is not a single-player video game."}
       </p>
 
       <section className="space-y-2">

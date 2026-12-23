@@ -4,7 +4,7 @@ Language: English. The Farsi store listing name is شبهای مافیا نام�
 
 ## App name (23 / 30)
 
-Persian Mafia Ultimated
+Persian Mafia Unlimited
 
 ## Short description (75 / 80)
 
@@ -12,7 +12,7 @@ Host live Mafia nights. Deal roles, run the vote, and keep the club record.
 
 ## Full description (1150 / 4000)
 
-Persian Mafia Ultimated is the phone companion for a live Mafia night. Players sit at the same table. The app keeps the paperwork off the paper: the guest list, the deal, the votes, and the result.
+Persian Mafia Unlimited is the phone companion for a live Mafia night. Players sit at the same table. The app keeps the paperwork off the paper: the guest list, the deal, the votes, and the result.
 
 It is the social-deduction party game (Mafia / Werewolf), played in person. It is not a single-player video game, and it is not about real crime.
 

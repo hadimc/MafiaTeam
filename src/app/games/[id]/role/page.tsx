@@ -2,6 +2,8 @@ import { notFound, redirect } from "next/navigation";
 import { requireUser } from "@/lib/auth";
 import { getGameForNarrator, getMyGamePlayer } from "@/lib/queries";
 import { RoleReveal } from "@/components/screens/RoleReveal";
+import { roleCardCopy } from "@/lib/roleCard";
+import { zodiacRulesFromSnapshot } from "@/lib/zodiac";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +12,8 @@ export default async function RolePage({ params }: { params: Promise<{ id: strin
   const { id } = await params;
   const mine = await getMyGamePlayer(id, user.id);
   if (mine) {
+    const rules = zodiacRulesFromSnapshot(mine.game.scenarioSnapshot);
+    const stored = { description: mine.roleDescription, descriptionEn: mine.roleDescriptionEn };
     return (
       <RoleReveal
         gameId={id}
@@ -17,8 +21,8 @@ export default async function RolePage({ params }: { params: Promise<{ id: strin
         roleName={mine.roleName}
         roleNameEn={mine.roleNameEn}
         faction={mine.faction as "citizen" | "mafia" | "independent"}
-        description={mine.roleDescription}
-        descriptionEn={mine.roleDescriptionEn}
+        description={roleCardCopy(mine.roleKey, stored, rules, "fa")}
+        descriptionEn={roleCardCopy(mine.roleKey, stored, rules, "en")}
         backHref={`/events/${mine.game.event.slug}`}
       />
     );
