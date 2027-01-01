@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cleanForSpeech, speechConfig, synthesizeSpeech, transcribeAudio } from "./openaiSpeech";
+import { cleanForSpeech, speechConfig, speechInstructions, synthesizeSpeech, transcribeAudio } from "./openaiSpeech";
 
 test("cleanForSpeech drops markdown markers", () => {
   assert.equal(cleanForSpeech("**Godfather** has one shield.\n- Second line"), "Godfather has one shield. Second line");
@@ -49,9 +49,25 @@ test("transcribeAudio posts the clip and lets the model detect the language", as
   assert.equal(seen.auth, "Bearer test-key");
 });
 
+test("Farsi speech instructions ask for a Tehran accent and exact wording", () => {
+  const instructions = speechInstructions("نقش مافیا در شب بیدار می‌شود.");
+  assert.match(instructions, /Tehran/i);
+  assert.match(instructions, /Iranian Persian|Farsi/i);
+  assert.match(instructions, /ezafe/i);
+  assert.match(instructions, /Do not translate/i);
+  assert.doesNotMatch(instructions, /mâfiâ|bidâr|naghsh/);
+});
+
+test("English speech instructions keep the original English wording", () => {
+  const instructions = speechInstructions("The Godfather wakes at night.");
+  assert.match(instructions, /English/i);
+  assert.match(instructions, /Do not translate/i);
+  assert.doesNotMatch(instructions, /Tehran/i);
+});
+
 test("synthesizeSpeech asks for the written text as mp3", async () => {
   process.env.OPENAI_API_KEY = "test-key";
-  let payload: { input?: string; model?: string; response_format?: string } = {};
+  let payload: { input?: string; model?: string; response_format?: string; instructions?: string } = {};
   const fetchImpl: typeof fetch = async (_input, init) => {
     payload = JSON.parse(String(init?.body));
     return new Response(Uint8Array.from([1, 2, 3]), { status: 200 });
@@ -61,4 +77,5 @@ test("synthesizeSpeech asks for the written text as mp3", async () => {
   assert.equal(payload.input, "سلام");
   assert.equal(payload.model, "gpt-4o-mini-tts");
   assert.equal(payload.response_format, "mp3");
+  assert.equal(payload.instructions, speechInstructions("سلام"));
 });

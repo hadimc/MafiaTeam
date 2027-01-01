@@ -1,3 +1,4 @@
+import { detectAssistantLang } from "@/lib/assistantKnowledge";
 import { speechFilename } from "@/lib/speechFile";
 
 const API = "https://api.openai.com/v1";
@@ -13,6 +14,20 @@ export function speechConfig() {
 
 export function openAiSpeechConfigured() {
   return Boolean(speechConfig().apiKey);
+}
+
+/** Voice direction for the TTS model. Farsi is steered to a Tehran accent. */
+export function speechInstructions(text: string) {
+  if (detectAssistantLang(text) === "fa") {
+    return [
+      "Speak Iranian Persian (Farsi) with a natural Tehran accent, as a native speaker from Tehran.",
+      "Keep that Tehran accent for the whole reply. Do not switch into Dari, Arabic, or an English-foreign accent.",
+      "Pronounce every Persian word clearly and completely, including ezafe between words.",
+      "Read numbers in Persian.",
+      "Read the input exactly as written. Do not translate, summarize, or add words.",
+    ].join(" ");
+  }
+  return "Read the input exactly as written, in English. Do not translate, summarize, or add words.";
 }
 
 /** Strip markdown that a speaker would spell or stumble over. */
@@ -76,8 +91,7 @@ export async function synthesizeSpeech(input: string, fetchImpl: typeof fetch = 
       model: cfg.ttsModel,
       voice: cfg.voice,
       input: text,
-      instructions:
-        "Read the input exactly as written, in its original language. Do not translate, summarize, or add words.",
+      instructions: speechInstructions(text),
       response_format: "mp3",
     }),
     cache: "no-store",
