@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildAssistantKnowledge } from "./assistantKnowledge";
+import { buildAssistantKnowledge, buildAssistantSystemPrompt } from "./assistantKnowledge";
 
 test("Zodiac knowledge follows the current table house rules, not the catalog default", () => {
   const text = buildAssistantKnowledge("en", undefined, {
@@ -35,4 +35,15 @@ test("Farsi Zodiac knowledge uses the configured curse, shield, and shot nights"
   assert.match(zodiac, /سپر شب ندارد/);
   assert.match(zodiac, /نقش نفرین‌شده‌ای ندارد/);
   assert.doesNotMatch(zodiac, /دکتر واتسون/);
+});
+
+test("Farsi assistant prompt asks for casual spoken wording", () => {
+  const prompt = buildAssistantSystemPrompt("fa");
+  assert.match(prompt, /محاوره|خودمونی/);
+  assert.match(prompt, /بگین میزتون چه تنظیمی داره تا طبق همان جواب بدم/);
+});
+
+test("English assistant prompt does not ask for casual Farsi", () => {
+  const prompt = buildAssistantSystemPrompt("en");
+  assert.doesNotMatch(prompt, /محاوره|خودمونی|بگین میزتون/);
 });

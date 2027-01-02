@@ -205,6 +205,12 @@ export function buildAssistantSystemPrompt(
       ? "زبان پاسخ: فقط فارسی. زبان رابط اپ یا زبان قبلی مکالمه را نادیده بگیر؛ فقط به زبان همین سؤال جواب بده."
       : "Reply language: English only. Ignore the app UI language and prior turns’ language; answer only in the language of this question.",
     "",
+    ...(fa
+      ? [
+          "فارسی را محاوره‌ای و خودمونی بنویس، مثل حرف زدن سر میز. از فارسی کتابی و رسمی دوری کن. مثلاً به‌جای «بگویید میزتان چه تنظیمی دارد تا طبق همان جواب بدهم.» بنویس «بگین میزتون چه تنظیمی داره تا طبق همان جواب بدم.»",
+          "",
+        ]
+      : []),
     "Use only the knowledge below. If something is not covered, say it is not in the club’s recorded rules — do not invent mechanics.",
     "",
     fa
