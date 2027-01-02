@@ -2,7 +2,7 @@
 
 import { requireActiveGroup } from "@/lib/auth";
 import { buildAssistantSystemPrompt, detectAssistantLang } from "@/lib/assistantKnowledge";
-import { listRules } from "@/lib/queries";
+import { listRules, loadAssistantTableContext } from "@/lib/queries";
 import { chatCompletion, errorMessage, loadAiConfig, type ChatMessage } from "@/server/aiJudge";
 
 export type AssistantTurn = { role: "user" | "assistant"; content: string };
@@ -39,7 +39,7 @@ export async function askAssistantAction(input: {
 
   // App UI FA/EN must not decide this — only the question text does.
   const lang = detectAssistantLang(message);
-  const rules = await listRules(groupId);
+  const [rules, table] = await Promise.all([listRules(groupId), loadAssistantTableContext(groupId)]);
   const history = (input.history ?? [])
     .slice(-MAX_HISTORY)
     .map(cleanTurn)
@@ -60,7 +60,7 @@ export async function askAssistantAction(input: {
       : "این سؤال را فقط به فارسی جواب بده. از انگلیسی استفاده نکن مگر نام نقش‌ها.";
 
   const messages: ChatMessage[] = [
-    { role: "system", content: buildAssistantSystemPrompt(lang, rules) },
+    { role: "system", content: buildAssistantSystemPrompt(lang, rules, table) },
     ...trimmed.map((turn) => ({ role: turn.role, content: turn.content })),
     { role: "user", content: `${languageLock}\n\n${message}` },
   ];

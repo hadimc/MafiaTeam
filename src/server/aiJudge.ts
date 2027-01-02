@@ -40,16 +40,44 @@ export function loadAiSettings(groupId: string) {
   return prisma.aiSettings.findUnique({ where: { groupId } });
 }
 
+function openSavedKey(sealed: string) {
+  if (!sealed) return "";
+  const opened = openSecret(sealed, sessionSecret());
+  if (opened === null) throw new Error("The saved API key can't be read (the server secret changed). Enter it again.");
+  return opened;
+}
+
 export async function loadAiConfig(groupId: string): Promise<AiConfig | null> {
   const row = await loadAiSettings(groupId);
   if (!row?.baseUrl || !row.model) return null;
-  let apiKey = "";
-  if (row.apiKey) {
-    const opened = openSecret(row.apiKey, sessionSecret());
-    if (opened === null) throw new Error("The saved API key can't be read (the server secret changed). Enter it again.");
-    apiKey = opened;
-  }
-  return { baseUrl: row.baseUrl, model: row.model, apiKey };
+  return { baseUrl: row.baseUrl, model: row.model, apiKey: openSavedKey(row.apiKey) };
+}
+
+function envSpeechFallback(kind: "stt" | "tts"): AiConfig | null {
+  const apiKey = process.env.OPENAI_API_KEY?.trim() ?? "";
+  if (!apiKey) return null;
+  return {
+    baseUrl: "https://api.openai.com/v1",
+    apiKey,
+    model:
+      kind === "stt"
+        ? process.env.OPENAI_TRANSCRIBE_MODEL?.trim() || "gpt-4o-mini-transcribe"
+        : process.env.OPENAI_TTS_MODEL?.trim() || "gpt-4o-mini-tts",
+  };
+}
+
+/** Group STT/TTS settings, or the server OpenAI env defaults when those fields are blank. */
+export async function loadSpeechConfig(groupId: string): Promise<{ stt: AiConfig | null; tts: AiConfig | null }> {
+  const row = await loadAiSettings(groupId);
+  const stt =
+    row?.sttBaseUrl && row.sttModel
+      ? { baseUrl: row.sttBaseUrl, model: row.sttModel, apiKey: openSavedKey(row.sttApiKey) }
+      : envSpeechFallback("stt");
+  const tts =
+    row?.ttsBaseUrl && row.ttsModel
+      ? { baseUrl: row.ttsBaseUrl, model: row.ttsModel, apiKey: openSavedKey(row.ttsApiKey) }
+      : envSpeechFallback("tts");
+  return { stt, tts };
 }
 
 function oneLine(text: string) {
