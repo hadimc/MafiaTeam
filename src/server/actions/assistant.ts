@@ -57,7 +57,7 @@ export async function askAssistantAction(input: {
   const languageLock =
     lang === "en"
       ? "Answer this question in English only. Do not use Persian."
-      : "این سؤال را فقط به فارسی جواب بده. از انگلیسی استفاده نکن مگر نام نقش‌ها.";
+      : "این سؤال را فقط به فارسیِ خودمونی جواب بده. از انگلیسی استفاده نکن مگر نام نقش‌ها.";
 
   const messages: ChatMessage[] = [
     { role: "system", content: buildAssistantSystemPrompt(lang, rules, table) },
