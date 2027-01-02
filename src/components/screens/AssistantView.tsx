@@ -207,9 +207,10 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
         return;
       }
       const bytes = await response.arrayBuffer();
+      const mime = response.headers.get("Content-Type") || "audio/mpeg";
       if (gen !== speakGen.current) return;
       try {
-        await playThroughSpeaker(bytes, gen);
+        await playThroughSpeaker(bytes, gen, mime);
       } catch {
         if (gen !== speakGen.current) return;
         await playThroughContext(bytes, gen);
@@ -226,10 +227,10 @@ export function AssistantView({ configured, speech }: { configured: boolean; spe
     void resumeListeningSoon(gen);
   }
 
-  function playThroughSpeaker(bytes: ArrayBuffer, gen: number) {
+  function playThroughSpeaker(bytes: ArrayBuffer, gen: number, mime: string) {
     primeGen.current += 1;
     const audio = player();
-    const url = URL.createObjectURL(new Blob([bytes], { type: "audio/mpeg" }));
+    const url = URL.createObjectURL(new Blob([bytes], { type: mime }));
     return new Promise<void>((resolve, reject) => {
       let settled = false;
       const finish = (failed?: unknown) => {

@@ -8,9 +8,21 @@ export default async function Page() {
   return (
     <AdminAi
       settings={{
-        baseUrl: settings?.baseUrl ?? "",
-        model: settings?.model ?? "",
-        hasKey: Boolean(settings?.apiKey),
+        text: {
+          baseUrl: settings?.baseUrl ?? "",
+          model: settings?.model ?? "",
+          hasKey: Boolean(settings?.apiKey),
+        },
+        stt: {
+          baseUrl: settings?.sttBaseUrl ?? "",
+          model: settings?.sttModel ?? "",
+          hasKey: Boolean(settings?.sttApiKey),
+        },
+        tts: {
+          baseUrl: settings?.ttsBaseUrl ?? "",
+          model: settings?.ttsModel ?? "",
+          hasKey: Boolean(settings?.ttsApiKey),
+        },
       }}
     />
   );

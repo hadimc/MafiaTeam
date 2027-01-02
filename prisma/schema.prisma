@@ -302,7 +302,7 @@ model StatusEffect {
   player GamePlayer @relation(fields: [gamePlayerId], references: [id], onDelete: Cascade)
 }
 
-/// One row per Group: OpenAI-compatible endpoint used to judge the best player.
+/// One row per Group: OpenAI-compatible endpoints for text, speech-to-text, and text-to-speech.
 model AiSettings {
   id        String   @id @default(cuid())
   groupId   String   @unique
@@ -310,6 +310,14 @@ model AiSettings {
   model     String   @default("")
   /// Encrypted with a key derived from SESSION_SECRET.
   apiKey    String   @default("")
+  sttBaseUrl String  @default("")
+  sttModel   String  @default("")
+  /// Encrypted with a key derived from SESSION_SECRET.
+  sttApiKey  String  @default("")
+  ttsBaseUrl String  @default("")
+  ttsModel   String  @default("")
+  /// Encrypted with a key derived from SESSION_SECRET.
+  ttsApiKey  String  @default("")
   updatedAt DateTime @updatedAt
 
   group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)

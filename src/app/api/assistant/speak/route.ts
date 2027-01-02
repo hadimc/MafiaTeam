@@ -1,10 +1,12 @@
 import { getSessionUser } from "@/lib/auth";
+import { loadSpeechConfig } from "@/server/aiJudge";
 import { synthesizeSpeech } from "@/server/openaiSpeech";
 
 /** Read the assistant's written reply aloud. The text is not rewritten. */
 export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) return Response.json({ error: "signedOut" }, { status: 401 });
+  if (!user.activeGroupId) return Response.json({ error: "signedOut" }, { status: 401 });
 
   let text = "";
   try {
@@ -16,10 +18,12 @@ export async function POST(request: Request) {
   if (!text.trim()) return Response.json({ error: "empty" }, { status: 400 });
 
   try {
-    const audio = await synthesizeSpeech(text);
-    return new Response(Buffer.from(audio), {
+    const speech = await loadSpeechConfig(user.activeGroupId);
+    if (!speech.tts) return Response.json({ error: "Text-to-speech is not configured" }, { status: 502 });
+    const clip = await synthesizeSpeech(text, speech.tts);
+    return new Response(Buffer.from(clip.audio), {
       headers: {
-        "Content-Type": "audio/mpeg",
+        "Content-Type": clip.contentType,
         "Cache-Control": "no-store",
       },
     });
