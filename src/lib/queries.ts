@@ -1,6 +1,8 @@
 import { prisma } from "./db";
 import type { SessionUser } from "./auth";
 import { isEventNarrator } from "./roster";
+import type { AssistantTableContext } from "./assistantKnowledge";
+import { zodiacRulesFromConfig, zodiacRulesFromSnapshot } from "./zodiac";
 
 export { snapshotFromScenario, readSnapshot, phaseLabel } from "./scenario";
 export type { ScenarioSnapshot } from "./scenario";
@@ -138,6 +140,47 @@ export async function listRules(groupId: string) {
     where: { groupId },
     orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
   });
+}
+
+function parseScenarioConfig(raw: string) {
+  try {
+    return JSON.parse(raw || "{}") as Record<string, unknown>;
+  } catch {
+    return {};
+  }
+}
+
+/** Current table and scenario Zodiac house rules for the rules assistant. */
+export async function loadAssistantTableContext(groupId: string): Promise<AssistantTableContext> {
+  const [scenarios, events] = await Promise.all([
+    listScenarios(groupId),
+    prisma.event.findMany({
+      where: { groupId, status: { not: "finished" } },
+      orderBy: { date: "desc" },
+      include: {
+        scenario: true,
+        games: { orderBy: { createdAt: "desc" }, take: 1 },
+      },
+    }),
+  ]);
+  const currentEvent = events.find((event) => event.status === "in_progress") ?? events[0] ?? null;
+  const snapshot = currentEvent?.games[0]?.scenarioSnapshot;
+  const currentRules = snapshot
+    ? zodiacRulesFromSnapshot(snapshot)
+    : currentEvent?.scenario
+      ? zodiacRulesFromConfig(parseScenarioConfig(currentEvent.scenario.configuration))
+      : null;
+  return {
+    current:
+      currentEvent && currentRules
+        ? { label: currentEvent.titleEn || currentEvent.title, rules: currentRules }
+        : null,
+    scenarios: scenarios.map((scenario) => ({
+      name: scenario.name,
+      nameEn: scenario.nameEn,
+      rules: zodiacRulesFromConfig(parseScenarioConfig(scenario.configuration)),
+    })),
+  };
 }
 
 export function isNarrator(user: { id: string }, event: { narrators: { userId: string }[] }) {

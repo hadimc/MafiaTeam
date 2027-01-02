@@ -1,4 +1,5 @@
 import { CATALOG_ROLES, EXIT_CARDS, HOUSE_RULES, SCENARIO_PRESETS } from "./catalog";
+import { zodiacDescription, type ZodiacRules } from "./zodiac";
 
 /**
  * Club knowledge for the in-app rules assistant: roles, exit cards, house rules, and scenario presets.
@@ -49,8 +50,35 @@ export type KnowledgeRule = {
   bodyEn: string;
 };
 
+export type AssistantZodiacScenario = {
+  name: string;
+  nameEn: string;
+  rules: ZodiacRules;
+};
+
+export type AssistantTableContext = {
+  current?: { label: string; rules: ZodiacRules } | null;
+  scenarios?: AssistantZodiacScenario[];
+};
+
+function sameZodiacRules(a: ZodiacRules, b: ZodiacRules) {
+  return a.mortality === b.mortality && a.shootNights === b.shootNights && a.cursedRole === b.cursedRole;
+}
+
+function zodiacKnowledgeRules(table?: AssistantTableContext): ZodiacRules | null {
+  if (table?.current?.rules) return table.current.rules;
+  const scenarios = table?.scenarios ?? [];
+  if (scenarios.length === 0) return null;
+  const first = scenarios[0]!.rules;
+  return scenarios.every((scenario) => sameZodiacRules(scenario.rules, first)) ? first : null;
+}
+
 /** Compact club rulebook text for the assistant system prompt. */
-export function buildAssistantKnowledge(lang: "fa" | "en", extraRules?: KnowledgeRule[]) {
+export function buildAssistantKnowledge(
+  lang: "fa" | "en",
+  extraRules?: KnowledgeRule[],
+  table?: AssistantTableContext,
+) {
   const lines: string[] = [];
   const fa = lang === "fa";
 
@@ -63,9 +91,19 @@ export function buildAssistantKnowledge(lang: "fa" | "en", extraRules?: Knowledg
   for (const line of DAY_NIGHT_HINTS[lang]) lines.push(`- ${line}`);
 
   lines.push("", fa ? "## نقش‌ها" : "## Roles");
+  const sharedZodiac = zodiacKnowledgeRules(table);
   for (const role of CATALOG_ROLES) {
     const title = fa ? role.name : role.nameEn;
-    const summary = fa ? role.description : role.descriptionEn;
+    const summary =
+      role.key === "zodiac"
+        ? sharedZodiac
+          ? zodiacDescription(sharedZodiac, lang)
+          : fa
+            ? "قوانین زودیاک روی هر سناریو جدا تنظیم می‌شود: نفرین، سطح سپر، و شب‌های شلیک. توضیح پیش‌فرض کاتالوگ را به‌جای قانون میز نگو."
+            : "Zodiac curse, shield, and shooting nights are set on each scenario. Do not recite the catalog default as the table rule."
+        : fa
+          ? role.description
+          : role.descriptionEn;
     const side = sideLabel(role.faction, lang);
     const deal = role.dealable
       ? fa
@@ -76,7 +114,29 @@ export function buildAssistantKnowledge(lang: "fa" | "en", extraRules?: Knowledg
         : "moderator / no secret card";
     lines.push(`### ${title} (${side}, ${deal})`);
     lines.push(summary);
-    if (role.summaryEn && !fa) lines.push(`Summary: ${role.summaryEn}`);
+    if (role.key === "zodiac") {
+      if (table?.current) {
+        lines.push(
+          fa
+            ? `میز فعلی (${table.current.label}): ${zodiacDescription(table.current.rules, "fa")}`
+            : `Current table (${table.current.label}): ${zodiacDescription(table.current.rules, "en")}`,
+        );
+      }
+      for (const scenario of table?.scenarios ?? []) {
+        const name = fa ? scenario.name || scenario.nameEn : scenario.nameEn || scenario.name;
+        lines.push(
+          fa
+            ? `سناریو ${name}: ${zodiacDescription(scenario.rules, "fa")}`
+            : `Scenario ${name}: ${zodiacDescription(scenario.rules, "en")}`,
+        );
+      }
+      lines.push(
+        fa
+          ? "زودیاک می‌تواند نفرین، سپر (نامیرا / یک سپر / بدون سپر) و شب شلیک (زوج / فرد / هر شب) متفاوت داشته باشد."
+          : "Zodiac can have a different cursed role, shield level (immortal / one shield / no shield), and shooting nights (even / odd / every night).",
+      );
+    }
+    if (role.summaryEn && !fa && role.key !== "zodiac") lines.push(`Summary: ${role.summaryEn}`);
     lines.push("");
   }
 
@@ -132,7 +192,11 @@ export function detectAssistantLang(text: string): "fa" | "en" {
   return enChars > 0 ? "en" : "fa";
 }
 
-export function buildAssistantSystemPrompt(lang: "fa" | "en", extraRules?: KnowledgeRule[]) {
+export function buildAssistantSystemPrompt(
+  lang: "fa" | "en",
+  extraRules?: KnowledgeRule[],
+  table?: AssistantTableContext,
+) {
   const fa = lang === "fa";
   return [
     "You are the Persian Mafia Unlimited club rules assistant for live table play (roles, exit cards, house rules, day/night).",
@@ -143,10 +207,14 @@ export function buildAssistantSystemPrompt(lang: "fa" | "en", extraRules?: Knowl
     "",
     "Use only the knowledge below. If something is not covered, say it is not in the club’s recorded rules — do not invent mechanics.",
     "",
+    fa
+      ? "اگر درباره زودیاک پرسیدند، قانون میز یا سناریوی فعلی را بگو: نفرین، سپر، و شب شلیک. توضیح پیش‌فرض کاتالوگ را وقتی قانون میز آمده تکرار نکن."
+      : "If asked about Zodiac, answer from the current table or scenario rules: curse, shield, and shooting nights. Do not recite the catalog default when table rules are listed.",
+    "",
     "Keep answers short and table-friendly (usually 2–6 sentences).",
     "",
     "Do not reveal living players’ secret roles or coach deceptive win strategies; focus on rules and how to run them.",
     "",
-    buildAssistantKnowledge(lang, extraRules),
+    buildAssistantKnowledge(lang, extraRules, table),
   ].join("\n");
 }
